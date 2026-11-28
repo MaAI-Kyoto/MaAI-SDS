@@ -193,12 +193,14 @@ override-dependencies = [
 
 [tool.uv.sources]
 # **commit で固定する**。branch 参照はブランチが進むと環境が変わり再現できない。
-# 95ba113d6（2026-11-09、0.2.27）は upstream main。Maai / MaaiMultiple 両方の
+# 22d585a49（2026-11-28）は upstream main。Maai / MaaiMultiple 両方の
 # inference_chunk_frames、BcDetGPT / BcDetGPT_mono、Mimi encoder ONNX、RTF の perf ログ、
-# MaaiBatch、MaaiMultiple の nod_para 出力の整理を含む。113efb752 から上げたときに、ワーカー
-# （相槌・頷き・VAP のマルチ、inference_chunk_frames=2）と ASR の VAP で出力が変わらないことを確かめた。
+# MaaiBatch、MaaiMultiple の nod_para 出力の整理と、Mimi の ONNX Runtime のスレッドのスピンを止める
+# mimi_onnx_allow_spinning（既定 False）を含む。113efb752 から上げたときに、ワーカー
+# （相槌・頷き・VAP のマルチ、inference_chunk_frames=2）と ASR の VAP で出力が変わらないことを確かめた
+# （95ba113 → 22d585a はスピンの設定だけで、出力は同じ）。
 # 変更したら uv lock を実行する。
-maai = { git = "https://github.com/MaAI-Kyoto/MaAI", rev = "95ba113d6317c02c9953fec30e8bce84e5b69c14" }
+maai = { git = "https://github.com/MaAI-Kyoto/MaAI", rev = "22d585a49a9b8ede2288c02a074c2161c4037689" }
 # Tsukasa-HF が要求する monotonic alignment search。PyPI 未収録。commit で固定する。
 monotonic-align = { git = "https://github.com/resemble-ai/monotonic_align.git", rev = "c6e5e6cb19882164027eb6e35118e841eed9298e" }
 # irodori-tts (tts-irodori-pytorch) はここに載せない。transformers の版が本体と両立しないため

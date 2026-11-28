@@ -40,14 +40,33 @@ def _pair_if_exists(onnx_path: Path, meta_path: Path | None = None) -> tuple[str
     return None
 
 
+def _maai_spin_kwargs(maai_cls: Any, allow_spinning: bool) -> dict[str, Any]:
+    """Mimi の ONNX Runtime のスレッドのスピン（推論の合間も回り続ける）の設定を、Maai / MaaiMultiple に渡す引数。
+
+    4 コアの PC（i5-1135G7）で演算内 4 スレッドにすると、スピンで対話中に MaAI だけで 4 コア分（10 秒で
+    42 CPU 秒）を使い、TTS の合成が単独の 3〜5 倍遅くなった。maai は 0.2.28（22d585a）から
+    ``mimi_onnx_allow_spinning``（既定 False）を受け取るので、それで渡す。それより古い maai（Docker の
+    .venv の volume など、更新していない環境）は受け取らないので、ONNX Runtime の設定を外から差し替える
+    以前のやり方（_install_ort_spin_control）で止める。
+    """
+    import inspect  # noqa: PLC0415
+
+    try:
+        params = inspect.signature(maai_cls.__init__).parameters
+    except (TypeError, ValueError):
+        params = {}
+    if "mimi_onnx_allow_spinning" in params:
+        return {"mimi_onnx_allow_spinning": bool(allow_spinning)}
+    _install_ort_spin_control(allow_spinning)
+    return {}
+
+
 def _install_ort_spin_control(allow_spinning: bool) -> None:
-    """MaAI が作る ONNX Runtime のセッションで、スレッドのスピン（待つ間も回り続ける）を止める。
+    """古い maai（mimi_onnx_allow_spinning が無い 0.2.27 まで）用。ONNX Runtime のスピンを外から止める。
 
     maai は Mimi の CPU セッションにスレッド数しか設定しないので、ORT の既定どおり各スレッドが
-    推論の合間も CPU を回し続ける。4 コアの PC（i5-1135G7）で演算内 4 スレッドにすると、対話中に
-    MaAI だけで 4 コア分（10 秒で 42 CPU 秒）を使い、TTS の合成が単独の 3〜5 倍遅くなった。
-    maai は ``onnxruntime.SessionOptions()`` で設定を作るので、モデルを作る前にそれを差し替えて
-    ``session.intra_op.allow_spinning`` / ``inter_op`` を 0 にする（maai 自体は書き換えない）。
+    推論の合間も CPU を回し続ける。maai は ``self._ort.SessionOptions()`` で設定を作るので、モデルを作る前に
+    それを差し替えて ``session.intra_op.allow_spinning`` / ``inter_op`` を 0 にする（maai 自体は書き換えない）。
     """
     if allow_spinning:
         return
@@ -471,11 +490,12 @@ def main() -> int:
         file=sys.stderr,
         flush=True,
     )
-    _install_ort_spin_control(bool(config.get("onnx_allow_spinning", False)))
-
     # Import maai lazily so startup can fail with clear worker error.
     from maai import Maai  # type: ignore[import-not-found]
     from maai.input import Base as MaaiInputBase  # type: ignore[import-not-found]
+
+    # Maai / MaaiMultiple は同じ版で mimi_onnx_allow_spinning を受け取るようになったので、Maai で見る
+    spin_kw = _maai_spin_kwargs(Maai, bool(config.get("onnx_allow_spinning", False)))
 
     _silence_maai_bc_frame_prints()
 
@@ -542,6 +562,7 @@ def main() -> int:
             "mimi_onnx_cpu_inter_threads": int(
                 _cfg_float(config, "mimi_onnx_cpu_inter_threads", 1.0, 1.0, 64.0)
             ),
+            **spin_kw,
         }
     print(
         "[MaAIWorker][ONNX] "
