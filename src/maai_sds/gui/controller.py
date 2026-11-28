@@ -3811,8 +3811,9 @@ class MMDAgentController(
             self.voice_dialog_status_label.setText("音声対話：起動中…")
             engine = self.tts_engine_combo.currentText().strip() or "VOICEVOX"
             self._validate_remote_backend_constraints(tts_engine=engine)
-            self._voice_dialog_maai_preexisting = self._maai_ready
-            self._voice_dialog_asr_preexisting = self._asr_ready
+            # 起動中（読み込み中）も「前から動いていた」に数える（一括起動の直後に対話を始めたとき、止めると一緒に止まらないよう）
+            self._voice_dialog_maai_preexisting = self._maai_ready or self._maai_starting
+            self._voice_dialog_asr_preexisting = self._asr_ready or self._asr_starting
             self._ensure_voice_dialog_modules_ready(engine)
             self._voice_dialog_assert_all_modules_ready_for_start()
             settings = self._build_dialog_orchestrator_settings()

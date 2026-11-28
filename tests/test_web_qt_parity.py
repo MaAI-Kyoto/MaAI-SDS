@@ -293,6 +293,17 @@ class WebQtParityTests(unittest.TestCase):
         self.assertIs(stop.get("keep_maai"), False)
         self.assertEqual(bridge.commands[-1], {"type": "tts_done", "playback_aborted": True})
 
+    def test_parity_05b_modules_still_starting_are_kept_too(self) -> None:
+        """一括起動の直後（ASR / MaAI がまだ読み込み中）に対話を始めて止めても、ASR / MaAI は残す。"""
+        _path, bridge, client, _app = self._make_client({})
+        bridge.module_states.update(asr="starting", maai="starting")
+        self.assertEqual(client.post("/api/command", json={"type": "start_voice_dialog"}).status_code, 200)
+        bridge.module_states.update(asr="running", maai="running")
+        self.assertEqual(client.post("/api/command", json={"type": "stop_voice_dialog"}).status_code, 200)
+        stop = next(c for c in bridge.commands if c.get("type") == "stop_voice_dialog")
+        self.assertIs(stop.get("keep_asr"), True)
+        self.assertIs(stop.get("keep_maai"), True)
+
     def test_parity_06_asr_compare_starts_compare_worker(self) -> None:
         """PARITY-06: 比較モードでは比較ワーカー（asr_compare）を起動する。"""
         cfg = {

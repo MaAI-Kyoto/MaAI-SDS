@@ -1477,8 +1477,10 @@ def create_app(
         # （controller._voice_dialog_asr_preexisting / _maai_preexisting）。
         if kind == "start_voice_dialog":
             states = getattr(bridge, "module_states", {}) or {}
+            # 起動中（モデルの読み込み中）も「前から動いていた」に数える。一括起動の直後に対話を始めると
+            # まだ starting で、以前は対話を止めたときに ASR / MaAI まで止まっていた。
             app.state.voice_preexisting = {
-                module: str(states.get(module, "")).lower() == "running"
+                module: str(states.get(module, "")).lower() in ("running", "starting")
                 for module in ("asr", "maai")
             }
         elif kind == "stop_voice_dialog":
