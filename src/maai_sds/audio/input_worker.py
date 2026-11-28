@@ -20,6 +20,7 @@ except Exception:
 from ..ipc.jsonline import JsonLineEventClient
 from ..ipc.worker_runtime import connect_worker_client, finish_worker, parse_json_object, safe_emit, to_jsonable as _to_jsonable
 from .convert import f32_from_pcm16_array, f32_from_pcm16_bytes, pcm16_from_f32_full, pcm16_from_f32_unit
+from .realtime_gap import RealtimeGapFiller
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -230,6 +231,8 @@ def main() -> int:
 
     stop_event = threading.Event()
     browser_audio_frames = {"n": 0}
+    browser_gap_filler = RealtimeGapFiller(sample_rate)
+    browser_gap_logged = {"next": 0.0}
     # mic コールバックはリアルタイムスレッドで動くため、ブロッキング送信・AEC・
     # アロケーションを直接行わずフレームをここへ積むだけにする（C1 対策）。
     # 重い処理と client.send は _mic_processor_loop（別スレッド）が担当する。
@@ -367,6 +370,21 @@ def main() -> int:
                         audio_bytes = base64.b64decode(line[len("user_audio:") :])
                         n_even = len(audio_bytes) - (len(audio_bytes) % 2)
                         if n_even > 0:
+                            # ブラウザ・リモートのマイクは実時間より少しサンプルが少ない。足りない分の無音を前に足して
+                            # 時刻とシステムの声との組をずらさない（audio/realtime_gap.py）
+                            if processing_enabled.is_set():
+                                gap = browser_gap_filler.gap_before(n_even // 2)
+                                if gap > 0:
+                                    _emit_pcm_bytes(bytes(2 * gap), src_rate=sample_rate)
+                                    filled_sec = browser_gap_filler.filled_total / float(sample_rate)
+                                    if filled_sec >= browser_gap_logged["next"]:
+                                        emit("log", message=(
+                                            "browser mic: 実時間に足りない分を無音で補いました"
+                                            f"（累計 {filled_sec:.2f} 秒）"
+                                        ))
+                                        browser_gap_logged["next"] = filled_sec + 1.0
+                            else:
+                                browser_gap_filler.reset()
                             _emit_pcm_bytes(audio_bytes[:n_even], src_rate=sample_rate)
                             if browser_audio_frames["n"] == 0:
                                 emit("log", message="browser mic: 最初の音声フレームを受信")
