@@ -235,7 +235,7 @@ Differences from Windows:
 - **`nemotron-onnx`**: available after `--build-sherpa` (or `bash scripts/upgrade_sherpa_onnx.sh`). The other sherpa-onnx engines
   (including the default ReazonSpeech) work with the PyPI build.
 - **Engines that are heavy on the CPU**: `nemotron-asr` cannot keep up with an inference every 80 ms, so set
-  `asr_nemotron_chunk_size_ms` to 560. `Tsukasa` synthesizes slower than real time.
+  `asr_nemotron_chunk_size_ms` to 560. `Tsukasa` is slower than real time only for its first synthesis (about RTF 0.4 after that).
 - **Not available**: `qwen3-asr` (a vLLM Docker image that needs an NVIDIA GPU) and Intel Macs (the macOS builds of onnxruntime,
   VOICEVOX Core and others are for Apple Silicon only).
 - **Avatar**: MMDAgent-EX itself is Windows only, so show the avatar with the browser version MMDAgent-EX Web
