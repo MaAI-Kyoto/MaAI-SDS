@@ -2392,10 +2392,12 @@ async function startMmdagent() {
     if (state.mdfDirty.size) throw new Error('MDFを保存できなかったためMMDAgent-EXを起動しません。');
   }
   const status = await api.post('/api/mmdagent/start', {});
-  // ブラウザ表示のときは、サーバーが配る MMDAgent-EX Web を新しいタブで開く（ボタンを押してすぐなら
-  // ポップアップとして止められない。止められたら URL を出す）
-  if (status.browser_url && !window.open(status.browser_url, '_blank')) {
-    appendConsole(`[MMDAgent] ブラウザで ${status.browser_url} を開いてください`);
+  // ブラウザ表示のときは、サーバーが配る MMDAgent-EX Web を新しいタブで開く。noopener で Web UI とは別の
+  // プロセスにする（同じプロセスだと、アバターの 3D の描画が Web UI のプロットやマイクの取り込みを遅らせる）。
+  // noopener では開けたかが分からないので、URL もコンソールに出す。
+  if (status.browser_url) {
+    window.open(status.browser_url, '_blank', 'noopener');
+    appendConsole(`[MMDAgent] アバター：${status.browser_url}（タブが開かないときは、この URL を開いてください）`);
   }
   applyMmdagentStatus(status);
   appendConsole(`[MMDAgent] ${status.message || '起動要求を送信しました'}`);
