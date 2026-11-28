@@ -237,6 +237,46 @@ class WebUiTest(unittest.TestCase):
                 controller.start()
 
 
+class DockerTest(unittest.TestCase):
+    """全部を Docker にした構成：コンテナの Web UI が、イメージの MMDAgent-EX Web とマウントしたサンプル集を配る。"""
+
+    def test_image_web_dir_comes_from_the_environment(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            web = _make_web(Path(tmp))
+            with mock.patch.dict("os.environ", {web_viewer.WEB_DIR_ENV: str(web)}):
+                self.assertEqual(web_viewer.resolve_web_dir(""), web)
+                # 設定で指定した場所が先
+                other = _make_web(Path(tmp) / "other")
+                self.assertEqual(web_viewer.resolve_web_dir(str(other)), other)
+            with mock.patch.dict("os.environ", {web_viewer.WEB_DIR_ENV: str(Path(tmp) / "none")}):
+                with self.assertRaisesRegex(web_viewer.WebViewerError, "docker compose build"):
+                    web_viewer.resolve_web_dir("")
+
+    def test_container_web_ui_serves_on_all_addresses(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            web = _make_web(Path(tmp))
+            example = _make_example(Path(tmp))
+            store = ConfigStore(Path(tmp) / "controller_config.json")
+            store.save_raising({"avatar_display": "browser", "mdf_path": str(example / "maai_sds" / "maai_sds.mdf")})
+            policy = WebRuntimePolicy.detect(_FakeProcessService(), platform="linux", docker=True)
+            controller = WebMmdAgentController(store, _FakeBridge(), policy, watch_process=False)
+            with mock.patch.dict("os.environ", {web_viewer.WEB_DIR_ENV: str(web)}), \
+                    mock.patch.object(vds, "avatar_browser_http_port", lambda _cfg: 0):
+                self.assertTrue(controller.status()["launch_available"])
+                result = controller.start()
+            try:
+                # ホストへ公開するためコンテナの中では 0.0.0.0。URL はホストのブラウザから見た localhost
+                self.assertEqual(controller._web_viewer._server.host, "0.0.0.0")
+                self.assertTrue(result["browser_url"].startswith("http://localhost:"))
+                port = urllib.parse.urlsplit(result["browser_url"]).port
+                self.assertEqual(_get(f"http://127.0.0.1:{port}/content/maai_sds/maai_sds_web.mdf")[0], 200)
+            finally:
+                controller.stop()
+            # MMDAgent-EX 本体の表示では、コンテナからは今までどおり起動できない
+            store.save_raising({**store.load_file_only(), "avatar_display": "mmdagent"})
+            self.assertFalse(controller.status()["launch_available"])
+
+
 class GuiLaunchTest(unittest.TestCase):
     """メイン画面の「MMDAgent-EX起動」：ブラウザ表示ならページを配ってブラウザで開き、「停止」で止める。
 

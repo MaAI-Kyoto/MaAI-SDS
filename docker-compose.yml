@@ -70,6 +70,11 @@ services:
       - "127.0.0.1:${MMDAGENT_REMOTE_TCP_PORT:-39001}:${MMDAGENT_REMOTE_TCP_PORT:-39001}"
       # MDF: EnableServer=true（MMDAgent-EX が TCP server）の場合は publish 不要。
       # コンテナから host.docker.internal:Plugin_Remote_ListenPort へ接続する。
+      # ブラウザ版のアバター（MMDAgent-EX Web）のページとサンプル集。アバターの表示先がブラウザのとき、
+      # Web UI の「MMDAgent-EX起動」がコンテナの中で配り、ホストのブラウザで開く。
+      # 設定の「ページ」のポート（avatar_browser_http_port、既定 8010）と同じ値にする。
+      # ブラウザ版がつなぐ WebSocket は上の MMDAGENT_REMOTE_WS_PORT（設定の「ポート」avatar_browser_ws_port と同じ値。.env.example は 9001）。
+      - "127.0.0.1:${MMDAGENT_WEB_VIEWER_PORT:-8010}:${MMDAGENT_WEB_VIEWER_PORT:-8010}"
 
   orchestrator:
     build:

@@ -55,11 +55,23 @@ def default_web_dir(platform: str | None = None) -> Path:
     return Path.home() / "mmdagent-ex-web"
 
 
+# Docker のイメージは MMDAgent-EX Web を入れておき、この環境変数で場所を示す（Dockerfile）
+WEB_DIR_ENV = "MAAI_SDS_MMD_WEB_DIR"
+
+
 def resolve_web_dir(raw: str | os.PathLike[str] | None) -> Path:
-    """設定の MMDAgent-EX Web のフォルダー（空なら既定の場所）。使えなければ WebViewerError。"""
+    """設定の MMDAgent-EX Web のフォルダー。空なら環境変数 MAAI_SDS_MMD_WEB_DIR（Docker のイメージ）、
+    それも無ければ既定の場所。使えなければ WebViewerError。"""
     text = str(raw or "").strip()
-    web_dir = Path(text).expanduser() if text else default_web_dir()
+    from_env = os.environ.get(WEB_DIR_ENV, "").strip()
+    web_dir = Path(text or from_env).expanduser() if (text or from_env) else default_web_dir()
+    in_image = not text and bool(from_env)
     if not (web_dir / "index.html").is_file():
+        if in_image:
+            raise WebViewerError(
+                f"イメージに MMDAgent-EX Web がありません：{web_dir}\n\n"
+                "docker compose build でイメージを作り直してください。"
+            )
         raise WebViewerError(
             f"MMDAgent-EX Web が見つかりません：{web_dir}\n\n"
             "git clone https://github.com/kazu44ttaka/mmdagent-ex-web.git でこの場所に置くか、"
@@ -69,7 +81,8 @@ def resolve_web_dir(raw: str | os.PathLike[str] | None) -> Path:
     if missing:
         raise WebViewerError(
             f"MMDAgent-EX Web が古いため、URL でシーンを開けません：{web_dir}\n\n"
-            "そのフォルダーで git pull してから、もう一度起動してください。"
+            + ("docker compose build でイメージを作り直してください。" if in_image
+               else "そのフォルダーで git pull してから、もう一度起動してください。")
         )
     return web_dir
 
@@ -201,12 +214,13 @@ class WebViewerServer:
     def is_running(self) -> bool:
         return self._server is not None
 
-    def serves(self, web_dir: Path, content_dir: Path, port: int) -> bool:
+    def serves(self, web_dir: Path, content_dir: Path, port: int, host: str) -> bool:
         return (
             self.is_running()
             and self.web_dir == Path(web_dir)
             and self.content_dir == Path(content_dir)
             and (int(port) in (0, self.port))
+            and self.host == host
         )
 
 
@@ -217,16 +231,23 @@ class WebViewerLauncher:
         self._server: WebViewerServer | None = None
         self._lock = threading.Lock()
 
-    def launch(self, *, web_dir: str | None, mdf_path: str | None, http_port: int, ws_port: int) -> str:
-        """サーバーを用意して（設定が同じなら使い回す）、ブラウザで開く URL を返す。"""
+    def launch(
+        self, *, web_dir: str | None, mdf_path: str | None, http_port: int, ws_port: int, host: str = "127.0.0.1",
+    ) -> str:
+        """サーバーを用意して（設定が同じなら使い回す）、ブラウザで開く URL を返す。
+
+        `host` は待ち受けるアドレス。この PC では 127.0.0.1。Docker のコンテナの中では、ホストへ公開するために
+        0.0.0.0 にする（docker-compose.yml がホストの 127.0.0.1 だけに公開するので、外には開かない）。
+        URL はどちらも localhost（ホストのブラウザから見た場所）。
+        """
         web = resolve_web_dir(web_dir)
         mdf = browser_mdf_for(mdf_path)
         content = content_root_for(mdf)
         with self._lock:
-            if self._server is None or not self._server.serves(web, content, http_port):
+            if self._server is None or not self._server.serves(web, content, http_port, host):
                 if self._server is not None:
                     self._server.stop()
-                server = WebViewerServer(web, content, http_port)
+                server = WebViewerServer(web, content, http_port, host=host)
                 server.start()
                 self._server = server
             port = self._server.port

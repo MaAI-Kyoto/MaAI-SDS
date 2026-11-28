@@ -378,6 +378,11 @@ docker compose -f docker-compose.yml -f docker-compose.cpu.yml up -d       # CPU
 - **Qwen3-ASR**：compose の `qwen3-asr` サービス（GPU 構成のみ）で動作します。Qt アプリとホストの Web UI からは
   ASR の起動に合わせて自動で起動・停止します。compose 内の Web UI から使う場合は、最初から `--profile qwen3` を
   付けて起動してください。初回はイメージとモデルの取得に数分かかります
+- **アバター（ブラウザ）**：Web UI で「アバターの表示先」をブラウザにして「MMDAgent-EX起動」を押すと、コンテナが
+  MMDAgent-EX Web（イメージに入っています）と、`.env` の `MMDAGENT_ASSETS_HOST` のサンプル集を `http://localhost:8010/` で配り、
+  新しいタブで開きます。サンプル集には `maai_sds` フォルダーをコピーしておきます（[3. MMDAgent-EX とアバター](#3-mmdagent-ex-とアバター)）。
+  ポートは `.env` の `MMDAGENT_WEB_VIEWER_PORT`（設定の「ページ」と同じ値）と `MMDAGENT_REMOTE_WS_PORT`（設定の「ポート」と同じ値）。
+  この構成なら、ホストで動かすのは Docker とブラウザだけです（LLM を LM Studio にするなら、それも）
 
 Docker の対話サーバーに同時に接続できる設定画面は 1 つです。
 

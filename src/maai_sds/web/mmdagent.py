@@ -207,8 +207,9 @@ class WebMmdAgentController:
         }
 
     def launch_availability(self, cfg: dict[str, Any] | None = None) -> tuple[bool, str]:
-        """起動ボタンを使えるか。ブラウザ表示ならコンテナの外のどの OS でも（MMDAgent-EX を起動しないので）。"""
-        if not self.policy.docker and vds.avatar_in_browser(cfg if cfg is not None else self._config()):
+        """起動ボタンを使えるか。ブラウザ表示ならどこでも（MMDAgent-EX を起動せず、ページを配るだけなので）。
+        Docker のコンテナの中でも、イメージに入れた MMDAgent-EX Web と、マウントしたサンプル集を配る。"""
+        if vds.avatar_in_browser(cfg if cfg is not None else self._config()):
             return True, ""
         return self.policy.mmd_launch_availability()
 
@@ -340,6 +341,8 @@ class WebMmdAgentController:
                     mdf_path=str(cfg.get("mdf_path") or ""),
                     http_port=vds.avatar_browser_http_port(cfg),
                     ws_port=vds.avatar_browser_ws_port(cfg),
+                    # コンテナの中ではホストへ公開するため全アドレスで待ち受ける（compose はホストの 127.0.0.1 だけに公開する）
+                    host="0.0.0.0" if self.policy.docker else "127.0.0.1",
                 )
             except web_viewer.WebViewerError as exc:
                 raise MmdAgentConfigurationError(str(exc)) from exc

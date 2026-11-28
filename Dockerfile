@@ -33,6 +33,17 @@ ENV UV_HTTP_TIMEOUT=300 UV_REQUEST_TIMEOUT=300
 
 RUN curl -LsSf https://astral.sh/uv/install.sh | sh
 
+# ブラウザ版のアバター MMDAgent-EX Web（約 14 MB）。アバターの表示先をブラウザにすると、Web UI の
+# 「MMDAgent-EX起動」がこれと、マウントしたサンプル集（/app/mmdagent_assets）を 8010 番で配る
+# （src/maai_sds/mmd/web_viewer.py）。リポジトリを変えるたびに作り直さないよう、COPY . より前に置く。
+# 版は commit で固定する。上げるときは MMDAGENT_EX_WEB_REV を変えてイメージを作り直す。
+ARG MMDAGENT_EX_WEB_REV=c8fa01f1ed950c2fb8d01ac8ad8dd3ffbb7af481
+RUN git clone --quiet https://github.com/kazu44ttaka/mmdagent-ex-web.git /opt/mmdagent-ex-web \
+    && git -C /opt/mmdagent-ex-web checkout --quiet "${MMDAGENT_EX_WEB_REV}" \
+    && rm -rf /opt/mmdagent-ex-web/.git \
+    && test -f /opt/mmdagent-ex-web/src/launch.js
+ENV MAAI_SDS_MMD_WEB_DIR=/opt/mmdagent-ex-web
+
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
 # `web` はブラウザ UI（maai_sds.web.server）に必要。`gui` extra は入れない
