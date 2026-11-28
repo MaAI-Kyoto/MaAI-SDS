@@ -266,6 +266,8 @@ class DockerTest(unittest.TestCase):
                 self.assertTrue(before["launch_available"])
                 # 画面はこれで、Docker でもホストでの起動方法ではなく起動・停止のボタンを出す
                 self.assertEqual((before["avatar_browser"], before["browser_serving"]), (True, False))
+                # つなぐ先はホストのブラウザから見た localhost（コンテナの中の 0.0.0.0 ではない）
+                self.assertEqual(before["transport"]["endpoint"], "ws://localhost:9001/chat")
                 result = controller.start()
             try:
                 self.assertTrue(controller.status()["browser_serving"])

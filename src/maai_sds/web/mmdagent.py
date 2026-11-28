@@ -145,6 +145,20 @@ class WebMmdAgentController:
             running_in_docker=self.policy.docker,
             log_docker_substitution=False,
         )
+        if vds.avatar_in_browser(cfg):
+            # ブラウザ版はホストのブラウザから localhost の WebSocket へつなぐ（コンテナの中の待ち受けは 0.0.0.0。
+            # それをそのまま出すと、つなぐ先が 0.0.0.0 に見える）
+            port = int(remote.get("ws_port") or vds.AVATAR_BROWSER_WS_DEFAULT_PORT)
+            endpoint = f"ws://localhost:{port}{vds.AVATAR_BROWSER_WS_DIRECTORY}"
+            return {
+                "mode": "websocket",
+                "label": "WebSocketサーバー（ブラウザのMMDAgent-EX Web→対話サーバー）",
+                "endpoint": endpoint,
+                "listen_address": f"{remote.get('ws_host') or 'localhost'}:{port}{vds.AVATAR_BROWSER_WS_DIRECTORY}",
+                "mdf_settings": "（ブラウザ表示では MDF の通信設定は使いません）",
+                "instruction": f"ブラウザのMMDAgent-EX Webが{endpoint}へ接続します。",
+                "both_enabled": False,
+            }
         enable_server = bool(remote.get("tcp_enable_server"))
         enable_client = bool(remote.get("tcp_enable_client"))
         both_enabled = enable_server and enable_client
