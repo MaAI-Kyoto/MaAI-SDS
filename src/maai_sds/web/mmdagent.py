@@ -225,6 +225,10 @@ class WebMmdAgentController:
             "docker": self.policy.docker,
             "launch_available": available,
             "running": running,
+            # ブラウザ表示（MMDAgent-EX Web）か、そのページを配っているか。画面はこれで起動・停止のボタンを出す
+            # （Docker でも、ブラウザ表示ならホストでの起動方法ではなくボタンを出す）。
+            "avatar_browser": vds.avatar_in_browser(cfg),
+            "browser_serving": self._web_viewer.is_running(),
             "pid": pid,
             "reason": reason,
             "exec_path": str(cfg.get("exec_path") or ""),

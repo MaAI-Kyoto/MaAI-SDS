@@ -262,9 +262,13 @@ class DockerTest(unittest.TestCase):
             controller = WebMmdAgentController(store, _FakeBridge(), policy, watch_process=False)
             with mock.patch.dict("os.environ", {web_viewer.WEB_DIR_ENV: str(web)}), \
                     mock.patch.object(vds, "avatar_browser_http_port", lambda _cfg: 0):
-                self.assertTrue(controller.status()["launch_available"])
+                before = controller.status()
+                self.assertTrue(before["launch_available"])
+                # 画面はこれで、Docker でもホストでの起動方法ではなく起動・停止のボタンを出す
+                self.assertEqual((before["avatar_browser"], before["browser_serving"]), (True, False))
                 result = controller.start()
             try:
+                self.assertTrue(controller.status()["browser_serving"])
                 # ホストへ公開するためコンテナの中では 0.0.0.0。URL はホストのブラウザから見た localhost
                 self.assertEqual(controller._web_viewer._server.host, "0.0.0.0")
                 self.assertTrue(result["browser_url"].startswith("http://localhost:"))

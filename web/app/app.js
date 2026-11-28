@@ -2259,15 +2259,19 @@ function applyMmdagentStatus(status) {
   const launch = state.byAttr.get('mmdagent_launch_btn');
   const stop = state.byAttr.get('mmdagent_stop_btn');
   const available = Boolean(status.launch_available);
-  const running = Boolean(status.running);
+  // ブラウザ表示では、MMDAgent-EX Web のページを配っている間を「起動中」とみなす
+  const browser = Boolean(status.avatar_browser);
+  const running = Boolean(status.running) || Boolean(status.browser_serving);
   if (launch) {
     launch.disabled = running || !available;
     launch.textContent = running
-      ? `MMDAgent-EX起動中${status.pid ? `（PID：${status.pid}）` : ''}`
+      ? (browser ? 'MMDAgent-EX Webを表示中' : `MMDAgent-EX起動中${status.pid ? `（PID：${status.pid}）` : ''}`)
       : (available ? 'MMDAgent-EXを起動' : 'MMDAgent-EXはホスト側で起動');
-    launch.title = available
-      ? `実行ファイル：${status.exec_path || ''}\nMDF：${status.mdf_path || ''}`
-      : String(status.reason || 'この環境からは起動できません');
+    launch.title = !available
+      ? String(status.reason || 'この環境からは起動できません')
+      : browser
+        ? `ブラウザの新しいタブに MMDAgent-EX Web を開きます\nMDF：${status.mdf_path || ''}`
+        : `実行ファイル：${status.exec_path || ''}\nMDF：${status.mdf_path || ''}`;
   }
   if (stop) {
     stop.disabled = !available || !running;
@@ -2287,7 +2291,9 @@ function renderMmdCard(status) {
   if (!card) return;
   const docker = Boolean(status.docker ?? state.runtime?.docker);
   const available = Boolean(status.launch_available);
-  const running = Boolean(status.running);
+  // ブラウザ表示（MMDAgent-EX Web）なら、Docker でもホストでの起動方法ではなく起動・停止のボタンを出す
+  const browser = Boolean(status.avatar_browser);
+  const running = Boolean(status.running) || Boolean(status.browser_serving);
   const connected = Boolean(status.remote_connected);
   const transport = status.transport || {};
   card.replaceChildren();
@@ -2325,7 +2331,7 @@ function renderMmdCard(status) {
   row(docker ? card : details, '接続先', transport.endpoint || transport.instruction);
   row(details, '通信方式', transport.label || transport.mode);
 
-  if (docker) {
+  if (docker && !browser) {
     row(details, 'MDF', status.host_mdf_name || status.mdf_path);
     row(details, 'MDF設定', transport.mdf_settings);
     if (status.mdf_read_only_reason) {
@@ -2364,7 +2370,9 @@ function renderMmdCard(status) {
     card.append(el('div', 'mmd-card-note', String(status.reason)));
   }
   top.append(pill);
-  details.append(el('div', 'mmd-card-hint', 'アバターはMMDAgent-EXのウィンドウに表示されます。'));
+  details.append(el('div', 'mmd-card-hint', browser
+    ? 'アバターはブラウザの別のタブ（MMDAgent-EX Web）に表示されます。'
+    : 'アバターはMMDAgent-EXのウィンドウに表示されます。'));
   // 開閉状態は 3 秒ごとの再描画でも保つ。
   if (state.mmdDetailsOpen) details.open = true;
   details.addEventListener('toggle', () => { state.mmdDetailsOpen = details.open; });
