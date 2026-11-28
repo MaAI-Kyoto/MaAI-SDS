@@ -1024,6 +1024,9 @@ def build_remote_plugin_tcp_settings_dict(
     if avatar_in_browser(cfg):
         # ブラウザ版（MMDAgent-EX Web）はブラウザから WebSocket でつなぐ。ブラウザは TCP を開けないので、
         # MDF の TCP 設定（EnableClient / EnableServer）は使わず、WebSocket の受け口を開く。
+        # 下の Docker の分岐も TCP ではなく WebSocket として扱う（以前は MDF の EnableClient=true を見て
+        # TCP の分岐に入り、ws_host が localhost のままで、コンテナの外のブラウザがつなげなかった）。
+        enable_server = enable_client = False
         settings["tcp_enable_server"] = False
         settings["tcp_enable_client"] = False
         settings["ws_host"] = "localhost"

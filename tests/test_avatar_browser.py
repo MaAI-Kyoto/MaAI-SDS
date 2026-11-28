@@ -30,6 +30,14 @@ class AvatarBrowserTest(unittest.TestCase):
         s = vds.build_remote_plugin_tcp_settings_dict(cfg, running_in_docker=True, log_docker_substitution=False)
         self.assertEqual(s["ws_host"], "0.0.0.0")
 
+    def test_browser_in_docker_ignores_the_tcp_mdf(self) -> None:
+        # 同梱の maai_sds.mdf は TCP（EnableClient=true）。ブラウザ表示では WebSocket として扱い、
+        # コンテナの外のブラウザがつなげるよう全アドレスで待ち受ける（以前は localhost のままだった）
+        for mdf in (self.TCP_MDF, {"Plugin_Remote_EnableServer": "true"}):
+            cfg = {**mdf, "avatar_display": "browser"}
+            s = vds.build_remote_plugin_tcp_settings_dict(cfg, running_in_docker=True, log_docker_substitution=False)
+            self.assertEqual((s["ws_host"], s["tcp_enable_client"], s["tcp_enable_server"]), ("0.0.0.0", False, False))
+
     def test_audio_goes_to_the_avatar_without_a_running_mmdagent(self) -> None:
         cfg = {"audio_output_mode": "mmd"}
         self.assertEqual(vds.build_audio_output_worker_config_dict(cfg)["output_mode"], "local")
