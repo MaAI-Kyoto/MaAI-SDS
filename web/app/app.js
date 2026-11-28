@@ -1844,7 +1844,19 @@ async function reloadWhenServerBack() {
 // モジュールの起動や音声対話の開始の前に、止まっていれば対話サーバーを起動する。
 async function ensureDialogServer() {
   if (state.dialogServer.state === 'running') return;
-  if (['stopped', 'error'].includes(state.dialogServer.state)) await dialogServerAction('start');
+  if (['stopped', 'error'].includes(state.dialogServer.state)) {
+    await dialogServerAction('start');
+    return;
+  }
+  // 起動中（コンテナを起動し直した直後や、▶ を押した直後）は、立ち上がるまで待つ。以前は待たずに
+  // コマンドを送り、「対話サーバーが停止しています」で一括起動や音声対話の開始が失敗していた。
+  const deadline = Date.now() + 120000;
+  while (state.dialogServer.state === 'starting' && Date.now() < deadline) {
+    await new Promise((resolve) => window.setTimeout(resolve, 300));
+  }
+  if (state.dialogServer.state !== 'running') {
+    throw new Error(`対話サーバーが起動していません（${state.dialogServer.state || '不明'}）`);
+  }
 }
 
 const DIALOG_SERVER_CHIP = {
