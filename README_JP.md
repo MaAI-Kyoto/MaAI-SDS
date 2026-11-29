@@ -45,7 +45,7 @@ VAP（Voice Activity Projection）モデルによるターンテイキング予�
   ブラウザだけです（[ブラウザに表示する場合](#3-mmdagent-ex-とアバター)）。
 - **2026-11-27**：VOICEVOX Core を CPU で動かすとき、文節ごとに分けて合成し、最初の声を早くしました（GPU のときは分けません）。
 - **2026-11-26**：アバターをブラウザに表示できるようにしました（[MMDAgent-EX Web](https://github.com/kazu44ttaka/mmdagent-ex-web)）。
-- **2026-11-22**：公開しました。
+- **2026-11-25**：MaAI-SDS を公開しました。
 
 ## 特徴
 

@@ -46,7 +46,7 @@ The supported language is currently Japanese (the dialogue, the user interface a
 - **2026-11-27**: When VOICEVOX Core runs on the CPU, it renders each sentence phrase by phrase so the first sound comes sooner
   (not on the GPU).
 - **2026-11-26**: The avatar can be shown in a browser ([MMDAgent-EX Web](https://github.com/kazu44ttaka/mmdagent-ex-web)).
-- **2026-11-22**: Released.
+- **2026-11-25**: Made MaAI-SDS public.
 
 ## Features
 
