@@ -36,6 +36,17 @@ VAP（Voice Activity Projection）モデルによるターンテイキング予�
 > 本体のソースコードは [MIT ライセンス](LICENSE) で公開しています。利用するモデル・ライブラリにはそれぞれの
 > ライセンスが適用され、非商用に限られるものも含まれます（[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)）。
 
+## 更新履歴
+
+- **2026-11-28**：macOS（Apple Silicon）に対応しました。`bash scripts/setup_env.sh` の 1 コマンドで入ります。
+  speech.cpp・audio.cpp のエンジンは Metal、Irodori の PyTorch 版は MPS で動きます（[macOS（Apple Silicon）](#macosapple-silicon)）。
+- **2026-11-28**：ブラウザに表示するアバター（MMDAgent-EX Web）を、メイン画面の「MMDAgent-EX起動」1 つで開いて接続まで
+  進めるようにしました。Docker からも配れるので、対話サーバーと Web UI を Docker にすれば、ホストで動かすのは Docker と
+  ブラウザだけです（[ブラウザに表示する場合](#3-mmdagent-ex-とアバター)）。
+- **2026-11-27**：VOICEVOX Core を CPU で動かすとき、文節ごとに分けて合成し、最初の声を早くしました（GPU のときは分けません）。
+- **2026-11-26**：アバターをブラウザに表示できるようにしました（[MMDAgent-EX Web](https://github.com/kazu44ttaka/mmdagent-ex-web)）。
+- **2026-11-22**：公開しました。
+
 ## 特徴
 
 - **MaAI（VAP）に基づく素早いターンテイキング**<br>

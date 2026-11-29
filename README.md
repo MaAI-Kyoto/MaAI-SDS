@@ -36,6 +36,18 @@ and cloud APIs are supported, so recent ASR and TTS models can be compared withi
 
 The supported language is currently Japanese (the dialogue, the user interface and the documents under `docs/`). English support is planned.
 
+## Updates
+
+- **2026-11-28**: macOS (Apple Silicon) is supported. Install with one command, `bash scripts/setup_env.sh`.
+  The speech.cpp and audio.cpp engines run on Metal, and the PyTorch version of Irodori on MPS ([macOS (Apple Silicon)](#macos-apple-silicon)).
+- **2026-11-28**: The avatar in the browser (MMDAgent-EX Web) opens and connects with one press of 「MMDAgent-EX起動」 (start
+  MMDAgent-EX) in the main window. It can also be served from Docker, so with the dialogue server and the Web UI in Docker, only
+  Docker and the browser run on the host ([Showing the avatar in a browser instead](#3-mmdagent-ex-and-the-avatar)).
+- **2026-11-27**: When VOICEVOX Core runs on the CPU, it renders each sentence phrase by phrase so the first sound comes sooner
+  (not on the GPU).
+- **2026-11-26**: The avatar can be shown in a browser ([MMDAgent-EX Web](https://github.com/kazu44ttaka/mmdagent-ex-web)).
+- **2026-11-22**: Released.
+
 ## Features
 
 - **Fast turn-taking based on MaAI (VAP)**<br>
