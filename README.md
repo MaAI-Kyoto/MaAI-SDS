@@ -169,8 +169,14 @@ macOS is supported on Apple Silicon Macs. See [macOS (Apple Silicon)](#macos-app
 
 ### 1. Environment
 
-`uv sync` alone does not complete the environment (a patched sherpa-onnx and the engine assets are also needed).
-The required steps are collected in `scripts/setup_env.ps1` (on macOS, `scripts/setup_env.sh`; see [macOS (Apple Silicon)](#macos-apple-silicon)).
+`uv sync` alone does not complete the environment (a patched sherpa-onnx and the engine assets are also needed). The required
+steps are collected in `scripts/setup_env.ps1` on Windows and `scripts/setup_env.sh` on macOS.
+
+Both install, by default, only the Python packages and assets needed to talk with the default settings (ASR: ReazonSpeech on
+sherpa-onnx, TTS: VOICEVOX Core); engines that are already installed are kept. Other engines are installed by selecting them in
+「エンジン管理」 (Engine Manager) in the settings window and pressing 「適用」 (Apply).
+
+#### Windows
 
 ```powershell
 git clone https://github.com/MaAI-Kyoto/MaAI-SDS.git
@@ -196,15 +202,8 @@ environment if MSVC is installed, so it does not need to be run from Developer P
 | `-SkipTests` | Do not run the tests in `tests/` during the final verification (the sherpa-onnx version, worker start-up and GUI construction are still checked) |
 | `-VerifyOnly` | Only verify, without installing anything |
 
-By default, only the Python packages and assets needed to talk with the default settings (ASR: ReazonSpeech on sherpa-onnx,
-TTS: VOICEVOX Core) are installed (engines that are already installed are kept). Other engines are installed by selecting them in 「エンジン管理」 (Engine Manager) in the settings window and pressing 「適用」 (Apply).
-
-> [!WARNING]
-> Running `uv sync` on its own replaces the patched sherpa-onnx with the PyPI build. Run `scripts\setup_env.ps1`
-> (on macOS, `bash scripts/setup_env.sh`) again to restore it ([docs/sherpa-onnx-custom-build.md](docs/sherpa-onnx-custom-build.md), Japanese).
-
 > [!NOTE]
-> If the setup fails on Windows:
+> If the setup fails:
 >
 > - With **Smart App Control** on, unsigned Python builds and extension modules are blocked and `uv sync` fails
 >   (`os error 4551`, `DLL load failed`). Turn it off in Windows Security (`setup_env.ps1` also checks it).
@@ -212,31 +211,32 @@ TTS: VOICEVOX Core) are installed (engines that are already installed are kept).
 >   Remove them with `uv cache clean <package>` (for example `uv cache clean pyopenjtalk`) and run again.
 >   If it still fails, try running from Developer PowerShell for VS 2022.
 
-### macOS (Apple Silicon)
-
-On macOS, use `scripts/setup_env.sh` (requires [uv](https://docs.astral.sh/uv/) and Git; uv fetches Python 3.11 if it is missing).
+#### macOS (Apple Silicon)
 
 ```bash
 git clone https://github.com/MaAI-Kyoto/MaAI-SDS.git
 cd MaAI-SDS
 bash scripts/setup_env.sh
-.venv/bin/python main.py
 ```
 
-The steps are the same as `setup_env.ps1`: `uv sync` (CPU setup) → restore the patched sherpa-onnx → fetch the engine assets
+The script runs, in order: `uv sync` (CPU setup) → install the patched sherpa-onnx → fetch the engine assets
 (`scripts/setup_assets.sh`) → verify (sherpa-onnx version, worker start-up, GUI construction, tests).
-Other engines are installed from 「エンジン管理」 (Engine Manager), as on Windows.
+It first checks the prerequisites (Apple Silicon, uv, Git, Python 3.11, and Xcode Command Line Tools, 7-Zip and Node.js when
+needed) and low power mode. uv fetches Python 3.11 if it is missing.
 
 | Option | Description |
 |---|---|
 | `--with-nemotron` | Also create `.venv_nemotron` for the `nemotron-asr` engine |
-| `--build-sherpa` | Build the patched sherpa-onnx on this Mac and install it (needed for `nemotron-onnx`; needs Xcode Command Line Tools and takes a few minutes). Once built, later runs of `setup_env.sh` and the Engine Manager restore it from `vendor/sherpa_onnx_prebuilt` |
 | `--skip-assets` | Do not fetch the engine assets |
+| `--build-sherpa` | Build the patched sherpa-onnx on this Mac and install it (needed for `nemotron-onnx`; needs Xcode Command Line Tools and takes a few minutes). Once built, later runs of `setup_env.sh` and the Engine Manager restore it from `vendor/sherpa_onnx_prebuilt` |
 | `--all-extras` | Install the Python packages of every engine |
-| `--skip-tests` | Do not run the tests in `tests/` during the final verification |
+| `--skip-tests` | Do not run the tests in `tests/` during the final verification (the sherpa-onnx version, worker start-up and GUI construction are still checked) |
 | `--verify-only` | Only verify, without installing anything |
 
-Differences from Windows:
+There is no counterpart of `-Device`, `-SkipSherpa` or `-InstallPrereqs` on Windows: macOS is always a CPU setup, the patched
+sherpa-onnx is installed only with `--build-sherpa`, and missing prerequisites are only shown with how to install them.
+
+Differences on macOS:
 
 - **GPU**: speech.cpp (Haas-ja, Irodori) and audio.cpp (Irodori, Supertonic 3, Qwen3-TTS, LFM2.5-Audio) use Metal, and the
   PyTorch version of Irodori uses MPS. VOICEVOX Core and the sherpa-onnx ASR engines run on the CPU.
@@ -253,6 +253,10 @@ Differences from Windows:
 - **Avatar**: MMDAgent-EX itself is Windows only, so show the avatar with the browser version MMDAgent-EX Web
   ([Showing the avatar in a browser instead](#3-mmdagent-ex-and-the-avatar)). Without an avatar, speech goes to the speakers.
 - **Power**: on battery (low power mode), synthesis and recognition are 3–5 times slower.
+
+> [!WARNING]
+> Running `uv sync` on its own replaces the patched sherpa-onnx with the PyPI build. Run `scripts\setup_env.ps1` on Windows or
+> `bash scripts/setup_env.sh` on macOS again to restore it ([docs/sherpa-onnx-custom-build.md](docs/sherpa-onnx-custom-build.md), Japanese).
 
 ### 2. API keys
 

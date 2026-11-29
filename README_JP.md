@@ -160,8 +160,14 @@ macOS は Apple Silicon の Mac に対応しています。手順と Windows と
 
 ### 1. 環境構築
 
-`uv sync` だけでは環境は完成しません（パッチを当てた sherpa-onnx とエンジンの資産が別途必要）。
-必要な手順は `scripts/setup_env.ps1` にまとめてあります（macOS は `scripts/setup_env.sh`。[macOS（Apple Silicon）](#macosapple-silicon)）。
+`uv sync` だけでは環境は完成しません（パッチを当てた sherpa-onnx とエンジンの資産が別途必要）。必要な手順は、Windows は
+`scripts/setup_env.ps1`、macOS は `scripts/setup_env.sh` にまとめてあります。
+
+どちらも、既定で導入するのは、既定の設定（ASR：ReazonSpeech〔sherpa-onnx〕、TTS：VOICEVOX Core）で対話できる最小限の
+Python パッケージと資産です（すでに導入済みのエンジンは残します）。その他のエンジンは、設定画面の「エンジン管理」で選択して
+「適用」すると導入されます。
+
+#### Windows
 
 ```powershell
 git clone https://github.com/MaAI-Kyoto/MaAI-SDS.git
@@ -172,8 +178,8 @@ powershell -ExecutionPolicy Bypass -File scripts\setup_env.ps1 -Device cpu  # CP
 
 スクリプトは次の順に実行します：`uv sync` → パッチ適用済み sherpa-onnx の導入 → エンジン資産の取得
 （`scripts/setup_assets.ps1`）→ 検証（sherpa-onnx の版・ワーカーの起動・GUI の構築・テスト）。
-最初に前提（スマート アプリ コントロール・Python 3.11・Node.js、必要なら MSVC と CMake）を確認し、MSVC があればその環境を読み込むので、
-Developer PowerShell から実行する必要はありません。
+最初に前提（スマート アプリ コントロール・Python 3.11・Node.js、必要なら MSVC と CMake）を確認し、MSVC があればその環境を
+読み込むので、Developer PowerShell から実行する必要はありません。
 
 | オプション | 説明 |
 |---|---|
@@ -187,15 +193,8 @@ Developer PowerShell から実行する必要はありません。
 | `-SkipTests` | 最後の検証で `tests/` のテストを実行しない（sherpa-onnx の版・ワーカーの起動・GUI の構築は確かめる） |
 | `-VerifyOnly` | 導入せず検証のみ行う |
 
-既定で導入するのは、既定の設定（ASR：ReazonSpeech〔sherpa-onnx〕、TTS：VOICEVOX Core）で対話できる最小限の Python パッケージと資産です
-（すでに導入済みのエンジンは残します）。その他のエンジンは、設定画面の「エンジン管理」で選択して「適用」すると導入されます。
-
-> [!WARNING]
-> `uv sync` を単独で実行すると、パッチ適用済みの sherpa-onnx が PyPI 版で上書きされます。その場合は
-> `scripts\setup_env.ps1`（macOS は `bash scripts/setup_env.sh`）を再実行して復元してください（[docs/sherpa-onnx-custom-build.md](docs/sherpa-onnx-custom-build.md)）。
-
 > [!NOTE]
-> Windows でうまくいかないとき：
+> うまくいかないとき：
 >
 > - **スマート アプリ コントロール**がオンだと、署名の無い Python や拡張モジュールが止められ、`uv sync` が失敗します
 >   （`os error 4551`、`DLL load failed`）。Windows セキュリティでオフにしてください（`setup_env.ps1` も確認します）。
@@ -203,31 +202,32 @@ Developer PowerShell から実行する必要はありません。
 >   `uv cache clean <パッケージ名>`（例：`uv cache clean pyopenjtalk`）で消してから再実行してください。
 >   それでも失敗するときは、Developer PowerShell for VS 2022 から実行してみてください。
 
-### macOS（Apple Silicon）
-
-macOS では `scripts/setup_env.sh` を使います（[uv](https://docs.astral.sh/uv/) と Git が必要。Python 3.11 が無ければ uv が取得します）。
+#### macOS（Apple Silicon）
 
 ```bash
 git clone https://github.com/MaAI-Kyoto/MaAI-SDS.git
 cd MaAI-SDS
 bash scripts/setup_env.sh
-.venv/bin/python main.py
 ```
 
-手順は `setup_env.ps1` と同じです：`uv sync`（CPU 構成）→ パッチ適用済み sherpa-onnx の復元 → エンジン資産の取得
+スクリプトは次の順に実行します：`uv sync`（CPU 構成）→ パッチ適用済み sherpa-onnx の導入 → エンジン資産の取得
 （`scripts/setup_assets.sh`）→ 検証（sherpa-onnx の版・ワーカーの起動・GUI の構築・テスト）。
-ほかのエンジンは、Windows と同じく「エンジン管理」で入れます。
+最初に前提（Apple Silicon・uv・Git・Python 3.11、必要なら Xcode Command Line Tools・7-Zip・Node.js）と低電力モードを確認します。
+Python 3.11 が無ければ uv が取得します。
 
 | オプション | 説明 |
 |---|---|
 | `--with-nemotron` | `nemotron-asr` 用の環境 `.venv_nemotron` も作成する |
-| `--build-sherpa` | パッチ適用済みの sherpa-onnx をこの Mac でビルドして入れる（`nemotron-onnx` に必要。Xcode Command Line Tools が必要で、数分かかる）。一度入れれば、以後の `setup_env.sh` とエンジン管理が `vendor/sherpa_onnx_prebuilt` から戻す |
 | `--skip-assets` | エンジン資産を取得しない |
+| `--build-sherpa` | パッチ適用済みの sherpa-onnx をこの Mac でビルドして導入する（`nemotron-onnx` に必要。Xcode Command Line Tools が必要で、数分かかる）。一度導入すれば、以後の `setup_env.sh` とエンジン管理が `vendor/sherpa_onnx_prebuilt` から戻す |
 | `--all-extras` | すべてのエンジンの Python パッケージを導入する |
-| `--skip-tests` | 最後の検証で `tests/` のテストを実行しない |
+| `--skip-tests` | 最後の検証で `tests/` のテストを実行しない（sherpa-onnx の版・ワーカーの起動・GUI の構築は確かめる） |
 | `--verify-only` | 導入せず検証のみ行う |
 
-Windows との違い：
+Windows の `-Device`・`-SkipSherpa`・`-InstallPrereqs` に当たるものはありません（macOS はいつも CPU 構成で、パッチ適用済みの
+sherpa-onnx は `--build-sherpa` のときだけ導入し、足りない前提は導入方法を表示するだけです）。
+
+macOS での違い：
 
 - **GPU**：speech.cpp（Haas-ja・Irodori）と audio.cpp（Irodori・Supertonic 3・Qwen3-TTS・LFM2.5-Audio）は Metal、
   Irodori の PyTorch 版は MPS で動きます。VOICEVOX Core と sherpa-onnx 系の ASR は CPU で動きます。
@@ -244,6 +244,11 @@ Windows との違い：
 - **アバター**：MMDAgent-EX 本体は Windows 版だけなので、ブラウザ版の MMDAgent-EX Web で表示します
   （[ブラウザに表示する場合](#3-mmdagent-ex-とアバター)）。表示しないときは、音声をスピーカーから出します。
 - **電源**：電源につないでいないとき（低電力モード）は、合成と認識が 3〜5 倍遅くなります。
+
+> [!WARNING]
+> `uv sync` を単独で実行すると、パッチ適用済みの sherpa-onnx が PyPI 版で上書きされます。その場合は、Windows は
+> `scripts\setup_env.ps1`、macOS は `bash scripts/setup_env.sh` を再実行して復元してください
+> （[docs/sherpa-onnx-custom-build.md](docs/sherpa-onnx-custom-build.md)）。
 
 ### 2. API キー
 
