@@ -241,7 +241,6 @@ Differences from Windows:
 - **Avatar**: MMDAgent-EX itself is Windows only, so show the avatar with the browser version MMDAgent-EX Web
   ([Showing the avatar in a browser instead](#3-mmdagent-ex-and-the-avatar)). Without an avatar, speech goes to the speakers.
 - **Power**: on battery (low power mode), synthesis and recognition are 3–5 times slower.
-- Dialogue through the microphone has not been tested on a Mac yet (dialogue from WAV input and the avatar in MMDAgent-EX Web have been).
 
 ### 2. API keys
 
