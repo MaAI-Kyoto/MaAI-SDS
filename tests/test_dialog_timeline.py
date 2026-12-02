@@ -83,6 +83,50 @@ class RecorderTest(unittest.TestCase):
             self.assertEqual(rows[-2]["output_path"], "C:/v/2026-12-02 10-00-00.mp4")
 
 
+class HoldersTest(unittest.TestCase):
+    """MaAI テストと音声対話のどちらかが動いている間、1 つのファイルに記録を続ける（gui/controller.py）。"""
+
+    def _window(self, folder: Path, clock: _Clock):
+        import types
+
+        from maai_sds.gui.controller import MMDAgentController
+
+        win = types.SimpleNamespace(
+            _timeline=tl.DialogTimelineRecorder(folder, clock=clock),
+            _timeline_holders=set(),
+            messages=[],
+        )
+        win.process_output_signal = types.SimpleNamespace(emit=win.messages.append)
+        win._timeline_session_meta = lambda: {"audio_input_mode": "mic", "maai_worker_config": {"mode": "both"}}
+        for name in ("_timeline_acquire", "_timeline_release"):
+            setattr(win, name, types.MethodType(getattr(MMDAgentController, name), win))
+        return win
+
+    def test_one_file_while_either_runs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            clock = _Clock()
+            win = self._window(Path(tmp), clock)
+            win._timeline_acquire("maai_test")
+            path = win._timeline.path
+            clock.t += 1
+            win._timeline_acquire("voice_dialog", tts_engine="VOICEVOX-Core")
+            win._timeline.record({"type": "turn", "probability": 0.7})
+            win._timeline_release("maai_test")
+            self.assertTrue(win._timeline.active)  # 音声対話がまだ動いている
+            win._timeline_release("voice_dialog")
+            self.assertFalse(win._timeline.active)
+            win._timeline_release("voice_dialog")  # 2 回目は何もしない
+            rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual([r["type"] for r in rows], [
+                "session_start", "maai_test_started", "voice_dialog_started", "turn",
+                "maai_test_stopped", "voice_dialog_stopped", "session_stop"])
+            # 以前の MaAI テストの表出ログの設定（MaAI ワーカー・入力）は最初の行に残る
+            self.assertEqual(rows[0]["maai_worker_config"], {"mode": "both"})
+            self.assertEqual(rows[2]["tts_engine"], "VOICEVOX-Core")
+            self.assertEqual(len(list(Path(tmp).glob("timeline_*.jsonl"))), 1)
+            self.assertTrue(any("保存しました" in m for m in win.messages))
+
+
 class ExportTest(unittest.TestCase):
     def _write(self, folder: Path, base: float) -> Path:
         ev = [

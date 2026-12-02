@@ -157,7 +157,7 @@ Docker × Web UI と Docker × Qt アプリに共通の手順です。
 
 ### 会話ログ・字幕（動画編集用）
 
-Qt アプリは、音声対話の間のイベントを時刻付きで `logs/timeline/timeline_<日時>.jsonl` に残します（ユーザーの発話の確定・
+Qt アプリは、音声対話か MaAI テストの間のイベントを時刻付きで `logs/timeline/timeline_<日時>.jsonl` に残します（ユーザーの発話の確定・
 システムの返事・ターン取得・先読み・割り込み・相槌・頷き・MaAI の p_now / p_future / VAD / p_bc / p_nod・頷きの形態の予測
 （`nod_range`・`nod_speed`・`nod_count_probs`・`nod_swing_up_prob` など）・発話の区間）。
 「OBS録画設定」で OBS の遠隔録画を使うと、録画を始めた時刻と、止めたときの保存先も残ります。

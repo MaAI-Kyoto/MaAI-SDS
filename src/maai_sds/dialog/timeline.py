@@ -1,8 +1,10 @@
 """対話の時系列の記録と、動画編集用の書き出し。
 
-音声対話の間、Qt アプリが対話サーバーから受け取ったイベントを、受け取った時刻（壁時計）付きで
-``logs/timeline/timeline_<日時>.jsonl`` に残す（DialogTimelineRecorder）。OBS の録画を始めた・止めた時刻と、
-止めたときに OBS が返す保存先も残すので、ログの時刻を録画の時間に直せる。
+音声対話か MaAI テストの間、Qt アプリが対話サーバーから受け取ったイベントを、受け取った時刻（壁時計）付きで
+``logs/timeline/timeline_<日時>.jsonl`` に残す（DialogTimelineRecorder）。両方が動いているときも 1 つのファイルにする。
+最初の行（session_start）には MaAI ワーカーの設定・頷きの倍率・入力（マイク / WAV）を残す。
+以前の MaAI テストの表出ログ（logs/maai_test_surface_*.jsonl。頷きと相槌だけ）はこれに含めた。
+OBS の録画を始めた・止めた時刻と、止めたときに OBS が返す保存先も残すので、ログの時刻を録画の時間に直せる。
 
 書き出し（``python -m maai_sds.dialog.timeline <timeline.jsonl>``）で次を作る。
 
@@ -157,6 +159,12 @@ class DialogTimelineRecorder:
                     self._write_locked({"type": "speech_segment", "channel": channel, "t": done[1], "start": done[0], "end": done[1]})
             self._write_locked({"type": "session_stop", "t": self._clock()})
             self._close_locked()
+
+    def mark(self, kind: str, **fields: Any) -> None:
+        """記録の途中の出来事（MaAI テストや音声対話を始めた・止めたなど）を 1 行書く。"""
+        with self._lock:
+            if self._fh is not None:
+                self._write_locked({"type": kind, "t": self._clock(), **fields})
 
     def note_obs(self, kind: str, **fields: Any) -> None:
         """OBS の録画を始めた（obs_record_started）・止めた（obs_record_stopped）。"""

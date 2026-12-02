@@ -280,9 +280,6 @@ class MMDAgentController(
         self._maai_mmd_av_preamble_wait_for_mmd = False
         self._maai_test_log_last_emit_bc = 0.0
         self._maai_test_log_last_emit_nod = 0.0
-        self._maai_test_surface_jsonl_fp: object | None = None
-        self._maai_test_surface_jsonl_path: Path | None = None
-        self._maai_test_bc_trigger_log_buffer: dict[str, object] | None = None
         self._maai_nod_threshold_defaults: dict[str, object] | None = None
         self._asr_starting = False
         self._asr_stop_requested_during_start = False
@@ -325,6 +322,7 @@ class MMDAgentController(
         self._obs_acquired_voice: bool = False
         # 音声対話の間のイベントを時刻付きで残す（logs/timeline。動画編集用の会話ログ・字幕・マーカーの元）
         self._timeline = DialogTimelineRecorder(_paths.logs_dir() / "timeline")
+        self._timeline_holders: set[str] = set()  # 記録を続けている理由（maai_test / voice_dialog）
         self._obs_acquired_manual: bool = False
         self._llm_model_by_backend: dict[str, str] = {
             "LM Studio": "",
@@ -2089,109 +2087,50 @@ class MMDAgentController(
             line = str(payload)
         self._append_line_maai_test_log(line)
 
-    def _stop_maai_test_surface_jsonl(self) -> None:
-        self._maai_test_bc_trigger_log_buffer = None
-        fp = self._maai_test_surface_jsonl_fp
-        if fp is not None:
+    def _timeline_session_meta(self) -> dict[str, object]:
+        """記録の最初の行に残す設定（以前の MaAI テストの表出ログの session_meta と同じもの）。"""
+        try:
+            ain = self._build_audio_input_worker_config()
+            in_mode = str(ain.get("input_mode", "") or "")
+            meta: dict[str, object] = {
+                "audio_input_mode": in_mode,
+                "wav_path": str(ain.get("wav_path", "") or "") if in_mode == "wav" else "",
+                "wav_start_sec": str(ain.get("wav_start_sec", "0") or "0") if in_mode == "wav" else "",
+                "wav_end_sec": str(ain.get("wav_end_sec", "") or "") if in_mode == "wav" else "",
+                "maai_worker_config": dict(self._build_maai_worker_config()),
+                "nod_para_scale_ref": float(self._get_nod_para_float("nod_para_scale_edit", 3.0)),
+                "nod_para_speed_scale_ref": float(self._get_nod_para_float("nod_para_speed_scale_edit", 1.2)),
+                "nod_para_eye_scale_ref": float(self._get_nod_para_float("nod_para_eye_scale_edit", 1.0)),
+            }
+        except Exception as ex:  # noqa: BLE001 - 設定を読めなくても記録は始める
+            meta = {"meta_error": str(ex)}
+        return meta
+
+    def _timeline_acquire(self, holder: str, **fields: object) -> None:
+        """MaAI テスト（holder="maai_test"）か音声対話（"voice_dialog"）を始めたとき。どちらかが動いている間、記録を続ける。"""
+        self._timeline_holders.add(holder)
+        if not self._timeline.active:
             try:
-                fp.close()
-            except Exception:
-                pass
-            self._maai_test_surface_jsonl_fp = None
-        self._maai_test_surface_jsonl_path = None
+                path = self._timeline.start(self._timeline_session_meta())
+                self.process_output_signal.emit(f"[Timeline] 対話の時系列を記録します: {path}")
+            except Exception as ex:  # noqa: BLE001 - 記録できなくても対話は始める
+                self.process_output_signal.emit(f"[Timeline] 対話の時系列を記録できません: {ex}")
+                return
+        self._timeline.mark(f"{holder}_started", **fields)
 
-    def _write_maai_test_surface_jsonl_line(self, record: dict[str, object]) -> None:
-        fp = self._maai_test_surface_jsonl_fp
-        if fp is None:
+    def _timeline_release(self, holder: str) -> None:
+        if holder not in self._timeline_holders:
             return
-        try:
-            fp.write(json.dumps(record, ensure_ascii=False) + "\n")
-            fp.flush()
-        except Exception:
-            pass
-
-    def _start_maai_test_surface_jsonl(self) -> None:
-        self._stop_maai_test_surface_jsonl()
-        try:
-            log_dir = _paths.logs_dir()
-            log_dir.mkdir(parents=True, exist_ok=True)
-            fname = f"maai_test_surface_{datetime.now().strftime('%Y%m%d_%H%M%S')}.jsonl"
-            path = log_dir / fname
-            self._maai_test_surface_jsonl_fp = open(path, "a", encoding="utf-8")
-            self._maai_test_surface_jsonl_path = path
-        except Exception as ex:
-            self._log_stream(f"[MaAIテスト] セッション表出ログを開けませんでした: {ex}")
-            self._maai_test_surface_jsonl_fp = None
-            self._maai_test_surface_jsonl_path = None
+        self._timeline_holders.discard(holder)
+        self._timeline.mark(f"{holder}_stopped")
+        if self._timeline_holders or not self._timeline.active:
             return
-        ain = self._build_audio_input_worker_config()
-        in_mode = str(ain.get("input_mode", "") or "")
-        wav_path = str(ain.get("wav_path", "") or "") if in_mode == "wav" else ""
-        wav_start_sec = str(ain.get("wav_start_sec", "0") or "0") if in_mode == "wav" else ""
-        wav_end_sec = str(ain.get("wav_end_sec", "") or "") if in_mode == "wav" else ""
-        meta: dict[str, object] = {
-            "kind": "session_meta",
-            "started_at_wall_iso": datetime.now().isoformat(timespec="seconds"),
-            "audio_input_mode": in_mode,
-            "wav_path": wav_path,
-            "wav_start_sec": wav_start_sec,
-            "wav_end_sec": wav_end_sec,
-            "maai_worker_config": dict(self._build_maai_worker_config()),
-            "nod_para_scale_ref": float(self._get_nod_para_float("nod_para_scale_edit", 3.0)),
-            "nod_para_speed_scale_ref": float(self._get_nod_para_float("nod_para_speed_scale_edit", 1.2)),
-            "nod_para_eye_scale_ref": float(self._get_nod_para_float("nod_para_eye_scale_edit", 1.0)),
-            "note": (
-                "表出行は Dialog Orchestrator 経由のイベントのみ。"
-                " オーケストレータ未接続時はメタのみのことがあります。"
-                " audio_timeline_sec は 16k サンプル基準の概算です。"
-            ),
-        }
-        self._write_maai_test_surface_jsonl_line(meta)
-        p = self._maai_test_surface_jsonl_path
-        if p is not None:
-            self.process_output_signal.emit(f"[MaAIテスト] surface_jsonl={p}")
-
-    def _maai_test_log_surface_backchannel(self, payload: dict, assistant_text: str) -> None:
-        if self._maai_test_surface_jsonl_fp is None:
-            return
-        buf = self._maai_test_bc_trigger_log_buffer
-        line: dict[str, object] = {
-            "kind": "surface",
-            "event": "backchannel",
-            "assistant_text": assistant_text,
-            "wall_time": time.time(),
-        }
-        if isinstance(buf, dict):
-            for k in (
-                "used_start_ts",
-                "used_end_ts",
-                "trigger_ts",
-                "buffer_frames",
-                "audio_timeline_sec",
-                "source_sample_end",
-            ):
-                if k in buf:
-                    line[k] = buf[k]
-        for k in ("audio_timeline_sec", "source_sample_end"):
-            if k in payload and k not in line:
-                line[k] = payload[k]
-        self._write_maai_test_surface_jsonl_line(line)
-        self._maai_test_bc_trigger_log_buffer = None
-
-    def _maai_test_log_surface_nod(self, payload: dict) -> None:
-        if self._maai_test_surface_jsonl_fp is None:
-            return
-        skip = frozenset({"type", "scale", "speed_scale", "eye_scale"})
-        line: dict[str, object] = {
-            "kind": "surface",
-            "event": "nod_motion",
-            "wall_time": time.time(),
-        }
-        for k, v in payload.items():
-            if k in skip:
-                continue
-            line[k] = v
-        self._write_maai_test_surface_jsonl_line(line)
+        path = self._timeline.path
+        self._timeline.stop()
+        self.process_output_signal.emit(
+            f"[Timeline] 対話の時系列を保存しました: {path}"
+            f"（会話ログ・字幕は python -m maai_sds.dialog.timeline \"{path}\"）"
+        )
 
     def _update_nod_motion_chart(self, payload: dict) -> None:
         w = getattr(self, "maai_nod_motion_chart", None)
@@ -2294,7 +2233,7 @@ class MMDAgentController(
         if hasattr(self, "maai_test_status_label"):
             self.maai_test_status_label.setText("状態：MaAI起動")
         self._update_maai_test_button_states()
-        self._start_maai_test_surface_jsonl()
+        self._timeline_acquire("maai_test")
         self._obs_acquired_maai = False
         if self._should_obs_link_maai():
             if self._obs_remote_try_start():
@@ -2325,7 +2264,7 @@ class MMDAgentController(
 
     def stop_maai_test(self) -> None:
         if not self._maai_ready:
-            self._stop_maai_test_surface_jsonl()
+            self._timeline_release("maai_test")
             self.status_label.setText("状態：MaAIは未起動")
             self._log_stream("MaAI は未起動")
             if hasattr(self, "maai_test_status_label"):
@@ -2345,7 +2284,7 @@ class MMDAgentController(
         if hasattr(self, "maai_test_status_label"):
             self.maai_test_status_label.setText("状態：MaAI停止")
         self._update_maai_test_button_states()
-        self._stop_maai_test_surface_jsonl()
+        self._timeline_release("maai_test")
 
     def _audio_input_needed_by_active_modules(self) -> bool:
         """未起動の Audio Input を、設定保存などをきっかけに起こしてよいか。"""
@@ -3846,18 +3785,15 @@ class MMDAgentController(
                     settings["tts_stream_inputs"]["template"] = self._load_tts_template_dict()
             except Exception:
                 settings["tts_stream_inputs"] = {}
-            try:
-                timeline_path = self._timeline.start({
-                    "asr_engine": str((asr_cfg or {}).get("asr_engine", "")) if isinstance(asr_cfg, dict) else "",
-                    "tts_engine": engine,
-                })
-                self.process_output_signal.emit(f"[VoiceDialog] 対話の時系列を記録します: {timeline_path}")
-            except Exception as ex:  # noqa: BLE001 - 記録できなくても対話は始める
-                self.process_output_signal.emit(f"[VoiceDialog] 対話の時系列を記録できません: {ex}")
+            self._timeline_acquire(
+                "voice_dialog",
+                asr_engine=str((asr_cfg or {}).get("asr_engine", "")) if isinstance(asr_cfg, dict) else "",
+                tts_engine=engine,
+            )
             if not self._send_dialog_orchestrator_command(
                 {"type": "start_voice_dialog", "settings": settings}
             ):
-                self._timeline.stop()
+                self._timeline_release("voice_dialog")
                 raise RuntimeError("対話オーケストレーターへの開始コマンド送信に失敗しました。")
             self._open_console_window()
             self._open_maai_plot_window()
@@ -3901,13 +3837,7 @@ class MMDAgentController(
             self._asr_ready = False
             self._set_asr_controls_state()
         self._obs_remote_release_voice()
-        if self._timeline.active:
-            path = self._timeline.path
-            self._timeline.stop()
-            self.process_output_signal.emit(
-                f"[VoiceDialog] 対話の時系列を保存しました: {path}"
-                f"（会話ログ・字幕は python -m maai_sds.dialog.timeline \"{path}\"）"
-            )
+        self._timeline_release("voice_dialog")
         self._set_voice_dialog_controls_state()
         self.voice_dialog_status_label.setText("音声対話：停止")
         self.process_output_signal.emit("[VoiceDialog] 音声対話を終了しました。")

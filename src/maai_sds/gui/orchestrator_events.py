@@ -265,7 +265,7 @@ class OrchestratorEventMixin:
         return
 
     def _orch_ev_request_nod_motion(self, payload: dict, event_type: str) -> None:
-        self._maai_test_log_surface_nod(dict(payload))
+        # 頷きの記録は対話の時系列（dialog/timeline.py）が受け取ったイベントから残す
         return
 
     # 非ストリーム TTS（オープニング / 相槌 / スケジュール終了）は
@@ -277,8 +277,8 @@ class OrchestratorEventMixin:
         if assistant_text:
             source = str(payload.get("source", "")).strip().lower()
             if source == "maai_backchannel":
-                # 相槌は MaAI ログ側に本文を出すので、ここでは重ねてログしない。
-                self._maai_test_log_surface_backchannel(dict(payload), assistant_text)
+                # 相槌は MaAI ログ側に本文を出すので、ここでは重ねてログしない（記録は対話の時系列に残る）。
+                pass
             else:
                 self.process_output_signal.emit(f"[VD] 発話: {self._log_snip(assistant_text)}")
         return
@@ -409,8 +409,6 @@ class OrchestratorEventMixin:
         return
 
     def _orch_ev_bc_trigger_visual(self, payload: dict, event_type: str) -> None:
-        if self._maai_test_surface_jsonl_fp is not None:
-            self._maai_test_bc_trigger_log_buffer = dict(payload)
         self._update_maai_plot_bc_trigger(payload)
         return
 
