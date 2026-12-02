@@ -38,6 +38,9 @@ from ..mmd.blink import (
 _L16_BYTES_PER_SEC = 16000 * 2  # audio_output へ渡す PCM（16kHz / 16bit / 1ch）
 # 終了時の発話が鳴り終わってから対話を止めるまでの余裕（audio_output・MMD 側のバッファの分）。
 _EXIT_SPEECH_TAIL_SEC = 0.8
+# 完了の知らせが来ないとき（audio_output が落ちた等）は、鳴り終わりの見込みからこれだけ待って止める。
+_EXIT_SPEECH_FALLBACK_SEC = 8.0
+_EXIT_SPEECH_COMPLETE_KIND = "scheduled_exit"
 _EXIT_SPEECH_MAX_WAIT_SEC = 60.0
 
 
@@ -138,6 +141,7 @@ class VoiceDialogRuntime:
         self._vd_scheduled_exit_pending: dict[str, bool] = {"flag": False}
         self._tail_done_timer: threading.Timer | None = None
         self._vd_keep: dict[str, bool] = {"asr": False, "maai": False}
+        self._exit_speech_gen = 0
         # nonstream の発話が鳴り終わる見込みの時刻（time.monotonic）。source ごと。
         self._nonstream_playout_end: dict[str, float] = {}
         self._tail_done_timer_lock = threading.Lock()
@@ -267,25 +271,27 @@ class VoiceDialogRuntime:
                     event_queue.put({"type": "stop_voice_dialog"})
                 return
             if text:
-                def _stop_if_still_pending() -> None:
-                    if self.consume_scheduled_exit_pending():
-                        event_queue.put({"type": "stop_voice_dialog"})
+                # on_done は音声を audio_output へ渡し終えた時点で呼ばれ、再生はまだ続いている（前の発話が
+                # 残っていればその後ろに並ぶ）。すぐ止めると停止の interrupt で終了時の発話が途中で切れる。
+                # 発話の後ろに完了の印（tts_play_break + generation）を付け、audio_output が鳴らし終えた
+                # 知らせ（tts_mmd_send_complete）で止める。知らせが来ないときのために見込みの時刻でも止める。
+                self._exit_speech_gen += 1
+                gen = self._exit_speech_gen
 
                 def _on_done(aborted: bool) -> None:
                     self.fire_tts_done_safe(playback_aborted=aborted)
-                    # on_done は音声を audio_output へ渡し終えた時点で呼ばれ、再生はまだ続いている。
-                    # すぐ止めると停止の interrupt で終了時の発話が途中で切れるので、再生し終わるまで待つ。
-                    wait = 0.0 if aborted else self.nonstream_playout_remaining("scheduled_exit")
-                    if wait > 0:
-                        threading.Timer(wait + _EXIT_SPEECH_TAIL_SEC, _stop_if_still_pending).start()
-                    else:
-                        _stop_if_still_pending()
+                    if aborted:
+                        self._finish_scheduled_exit()
+                        return
+                    wait = self.nonstream_playout_remaining("scheduled_exit") + _EXIT_SPEECH_FALLBACK_SEC
+                    threading.Timer(wait, self._finish_scheduled_exit).start()
                 # 終了時の発話は、ユーザーが話していても最後まで流す（開始時の発話と同じ）。
                 # 直前の割り込みの停止フラグが残っていると、合成した音声が捨てられて無音のまま対話が止まる。
                 self.clear_interrupt_stop()
                 self.speak_nonstream_async(
                     text, allow_inactive=False, silent=False, source="scheduled_exit", on_done=_on_done,
                     ignore_user_vad=True,
+                    break_extra={"generation": gen, "complete_kind": _EXIT_SPEECH_COMPLETE_KIND},
                 )
 
         def _on_commit_prefetch() -> None:
@@ -364,6 +370,11 @@ class VoiceDialogRuntime:
 
     def set_scheduled_exit_pending(self, flag: bool) -> None:
         self._vd_scheduled_exit_pending["flag"] = bool(flag)
+
+    def _finish_scheduled_exit(self) -> None:
+        """終了時の発話が鳴り終わったら対話を止める（完了の知らせと見込みの時刻のどちらか早い方。1 回だけ）。"""
+        if self.consume_scheduled_exit_pending():
+            self._event_queue.put({"type": "stop_voice_dialog"})
 
     def nonstream_playout_remaining(self, source: str) -> float:
         """source の nonstream の発話が鳴り終わるまでの残り秒数（見込み。わからなければ 0）。"""
@@ -1062,6 +1073,16 @@ class VoiceDialogRuntime:
     def on_mmd_send_complete(self, comp: dict[str, object]) -> None:
         suppress = bool(self._orch_vd_tts_state.get("suppress_orch"))
         ck = str(comp.get("complete_kind") or "").strip().lower()
+        if ck == _EXIT_SPEECH_COMPLETE_KIND:
+            try:
+                gen = int(comp.get("generation", 0) or 0)
+                burst_ms = max(0, min(60_000, int(comp.get("burst_compensation_ms", 0) or 0)))
+            except (TypeError, ValueError):
+                return
+            if gen == self._exit_speech_gen:
+                # MMD へは頭をまとめて先に送る（バースト）ので、送り終えた時点では burst_ms 分まだ鳴っている
+                threading.Timer(burst_ms / 1000.0 + _EXIT_SPEECH_TAIL_SEC, self._finish_scheduled_exit).start()
+            return
         with self._vd_tts_seg_lock:
             segs = self._orch_vd_tts_state.get("segments")
             seg_list: list[str] = [str(x) for x in segs] if isinstance(segs, list) else []
@@ -2603,6 +2624,7 @@ class VoiceDialogRuntime:
         source: str = "",
         on_done: Callable[[bool], None] | None = None,
         ignore_user_vad: bool = False,
+        break_extra: dict[str, object] | None = None,
     ) -> None:
         """Controller 経由でなく worker 内で nonstream TTS を再生する。
 
@@ -2612,7 +2634,9 @@ class VoiceDialogRuntime:
         - `no_inject=True` のとき合成・再生はするが MaAI 入力へは流さない
           （相槌「再生する（MaAI注入しない）」）。`inject_only` と同時指定時は `inject_only` 優先。
         - `ignore_user_vad=True` のときは、ユーザーが話していても再生をやめない（終了時の発話）。
-        - 完了後は `on_done(playback_aborted: bool)` を呼ぶ。
+        - 完了後は `on_done(playback_aborted: bool)` を呼ぶ（audio_output へ渡し終えた時点。鳴り終わりではない）。
+        - `break_extra` は発話の後ろの tts_play_break に足す（generation / complete_kind を付けると、
+          鳴らし終えたときに audio_output が tts_mmd_send_complete を返す）。
         """
         utterance = (text or "").strip()
         if not utterance:
@@ -2713,7 +2737,7 @@ class VoiceDialogRuntime:
                             return
                         if not inject_only:
                             try:
-                                self._tts_router.enqueue_break({"type": "tts_play_break"})
+                                self._tts_router.enqueue_break({"type": "tts_play_break", **(break_extra or {})})
                             except Exception:
                                 pass
                         playback_aborted = False
@@ -2771,7 +2795,7 @@ class VoiceDialogRuntime:
                             _route(sub, do_inject)
                         if not inject_only:
                             try:
-                                self._tts_router.enqueue_break({"type": "tts_play_break"})
+                                self._tts_router.enqueue_break({"type": "tts_play_break", **(break_extra or {})})
                             except Exception:
                                 pass
                         playback_aborted = False
