@@ -21,6 +21,22 @@
 
 ---
 
+https://github.com/user-attachments/assets/66c60ed6-6fe8-4118-aa7f-6134aafca4a8
+
+The dialogue in the demo is in Japanese (with English subtitles). The video first pauses at key moments to show which MaAI
+outputs each decision was based on (waiting, taking the turn, prefetching the reply, barge-in, backchannels and nods), and
+then plays the same dialogue again without pauses. Everything in the demo ran locally on a single Windows PC.
+
+| | Used in the demo |
+|---|---|
+| ASR | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with ReazonSpeech k2 v2 (`sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01`) |
+| LLM | Gemma 4 12B IT (`gemma-4-12b-it-qat-ud-japanese-imatrix`) on [LM Studio](https://lmstudio.ai/) |
+| TTS | [VOICEVOX Core](https://github.com/VOICEVOX/voicevox_core) (voice: 春日部つむぎ / Kasukabe Tsumugi) |
+| Turn-taking, backchannels and nods | [MaAI](https://github.com/MaAI-Kyoto/MaAI) (VAP) |
+| Avatar | [MMDAgent-EX](https://github.com/mmdagent-ex/MMDAgent-EX) with the CG avatar [CG-CA Gene](https://github.com/mmdagent-ex/gene) |
+
+Credits: VOICEVOX:春日部つむぎ / CG-CA Gene (c) 2023 by Nagoya Institute of Technology, Moonshot R&D Goal 1 Avatar Symbiotic Society
+
 ## Overview
 
 MaAI-SDS is a research platform for real-time spoken dialogue. It connects speech recognition (ASR),
