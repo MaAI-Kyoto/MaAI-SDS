@@ -69,6 +69,26 @@ class ChatPopoutTest(unittest.TestCase):
         self.assertFalse(popout.is_detached())
         self.assertIs(content.parentWidget(), box)
 
+    def test_text_size_in_the_chat_window(self) -> None:
+        # デモ動画にアバター・プロットと並べて録るとき、会話の文字を大きくする
+        from maai_sds.gui.chat_window import ZOOM_MAX, zoom_style_sheet
+
+        main, left, box, content, button, popout = self._build()
+        self.assertEqual(zoom_style_sheet(1.0), "")
+        self.assertIn('QLabel[role="bubble-text"] { font-size: 21.0pt; }', zoom_style_sheet(2.0))
+        popout.set_zoom(1.5)  # メイン画面にある間は当てない
+        self.assertEqual(content.styleSheet(), "")
+        popout.detach()
+        self.app.processEvents()
+        self.assertIn("15.8pt", content.styleSheet())
+        popout.set_zoom(99)
+        self.assertEqual(popout.zoom, ZOOM_MAX)
+        popout.attach()  # 戻すと既定の大きさ
+        self.assertEqual(content.styleSheet(), "")
+        # 大きさは次の起動でも同じ
+        main2, left2, box2, content2, button2, popout2 = self._build()
+        self.assertEqual(popout2.zoom, ZOOM_MAX)
+
     def test_detached_state_survives_a_restart(self) -> None:
         main, left, box, content, button, popout = self._build()
         popout.detach()
