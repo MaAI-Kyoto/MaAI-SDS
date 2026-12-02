@@ -139,7 +139,9 @@ class ExportTest(unittest.TestCase):
             {"type": "request_nonstream_tts", "t": base + 5.0, "assistant_text": "うん", "source": "maai_backchannel"},
             {"type": "speech_segment", "channel": "system", "t": base + 5.6, "start": base + 5.1, "end": base + 5.4},
             {"type": "trigger_llm", "t": base + 5.8, "prefetch": True},
+            {"type": "turn", "t": base + 6.2, "probability": 0.3, "from_orchestrator": True},  # プロット用の毎フレームの値
             {"type": "turn", "t": base + 6.4, "probability": 0.81},
+            {"type": "turn", "t": base + 6.5, "probability": 0.9, "from_orchestrator": True},
             # 読み上げは返事を作り終える前に始まる
             {"type": "speech_segment", "channel": "system", "t": base + 9.0, "start": base + 7.0, "end": base + 8.9},
             {"type": "llm_done", "t": base + 7.5, "assistant_text": "本当に寒いですね。"},
@@ -177,6 +179,7 @@ class ExportTest(unittest.TestCase):
                 rows = list(csv.reader(fh))[1:]
             labels = [(r[0], r[2], r[3]) for r in rows]
             self.assertIn(("6.400", "ターン取得", "p_now=0.81"), labels)
+            self.assertEqual(sum(1 for r in labels if r[1] == "ターン取得"), 1)  # 毎フレームの値は数えない
             self.assertIn(("5.800", "先読み開始", ""), labels)
             self.assertIn(("5.000", "相槌", "うん"), labels)
             self.assertIn(("4.500", "頷き", "2 回・振れ幅 0.140 rad・速さ 0.490・振り上げあり"), labels)
@@ -194,10 +197,48 @@ class ExportTest(unittest.TestCase):
             self.assertIn(("8.000", "割り込み", ""), labels)
 
             with open(out["turns_csv"], encoding="utf-8-sig") as fh:
-                turn = list(csv.reader(fh))[1]
-            # 話し終わり 6.0 → ターン取得 6.4 → 話し始め 7.0（相槌の 5.1 は返事に数えない）
-            self.assertEqual(turn[:4], ["6.400", "0.81", "6.000", "7.000"])
-            self.assertEqual(turn[4:], ["0.400", "0.600", "1.000"])
+                turns = list(csv.reader(fh))[1:]
+            # 返事ごとに 1 行。話し終わり 6.0 → ターン取得 6.4 → 話し始め 7.0（開始の発話と相槌の 5.1 は数えない）
+            self.assertEqual(turns, [["7.000", "00:07.00", "返事", "6.000", "6.400", "0.81",
+                                      "0.400", "0.600", "1.000", "", "本当に寒いですね。"]])
+            self.assertIn("応答の間（ユーザーの話し終わり→システムの話し始め）：中央値 1.00 秒（1 回。", md)
+
+    def test_reply_over_ongoing_user_speech_is_an_overlap(self) -> None:
+        base = 1_800_000_000.0
+        ev = [
+            {"type": "obs_record_started", "t": base},
+            {"type": "speech_segment", "channel": "user", "t": base + 2.5, "start": base + 1.0, "end": base + 2.0},
+            {"type": "turn", "t": base + 2.3, "probability": 0.7},
+            # ユーザーが言い足している途中（2.4〜3.5）で返事が鳴り始める（3.0）
+            {"type": "speech_segment", "channel": "user", "t": base + 4.0, "start": base + 2.4, "end": base + 3.5},
+            {"type": "speech_segment", "channel": "system", "t": base + 5.0, "start": base + 3.0, "end": base + 4.5},
+            {"type": "llm_done", "t": base + 3.2, "assistant_text": "なるほど。"},
+            {"type": "speech_segment", "channel": "user", "t": base + 7.0, "start": base + 5.0, "end": base + 6.0},
+            {"type": "turn", "t": base + 6.2, "probability": 0.8},
+            {"type": "request_scheduled_exit_tts", "t": base + 6.25, "assistant_text": "時間です。"},
+            {"type": "speech_segment", "channel": "system", "t": base + 8.0, "start": base + 6.4, "end": base + 7.5},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "timeline_x.jsonl"
+            path.write_text("\n".join(json.dumps(e) for e in ev) + "\n", encoding="utf-8")
+            out = tl.export(path)
+            with open(out["turns_csv"], encoding="utf-8-sig") as fh:
+                turns = list(csv.reader(fh))[1:]
+        self.assertEqual([r[2] for r in turns], ["返事", "終了時の発話"])
+        self.assertEqual(turns[0][3], "3.500")
+        self.assertEqual(turns[0][8:10], ["-0.500", "1"])
+        self.assertEqual(turns[1][3:10], ["6.000", "6.200", "0.80", "0.200", "0.200", "0.400", ""])
+
+    def test_recorder_skips_per_frame_turn_values(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            rec = tl.DialogTimelineRecorder(Path(tmp), clock=lambda: 1.0)
+            rec.start({})
+            rec.record({"type": "turn", "probability": 0.3, "from_orchestrator": True})
+            rec.record({"type": "turn", "probability": 0.8})
+            rec.stop()
+            kinds = [(e["type"], e.get("probability")) for e in tl.load(rec.path)]
+        self.assertIn(("turn", 0.8), kinds)
+        self.assertNotIn(("turn", 0.3), kinds)
 
     def test_video_start_from_an_obs_file_name_and_offset(self) -> None:
         self.assertEqual(tl.parse_video_start("C:/rec/2026-12-02 10-00-05.mp4"),

@@ -11,7 +11,8 @@ OBS の録画を始めた・止めた時刻と、止めたときに OBS が返�
 - ``*.conversation.md``：会話ログ（だれが、録画の何秒に、何を言ったか）
 - ``*.dialogue.srt``：ユーザーとシステムの発話の字幕
 - ``*.events.srt`` / ``*.events.csv``：ターン取得・先読み・割り込み・相槌・頷きの位置（字幕トラック・マーカー用）
-- ``*.turns.csv``：ターンごとの「ユーザーが話し終える → ターン取得 → システムが話し始める」の時間
+- ``*.turns.csv``：システムの返事ごとに「ユーザーが話し終える → ターン取得 → システムが話し始める」の時間
+  （ユーザーが話している途中で話し始めたときは「重なり」とし、話し終わり→話し始めは負になる）
 
 時刻はすべて録画の開始からの秒（録画の時刻が分からなければ、記録の最初から）。
 """
@@ -192,6 +193,9 @@ class DialogTimelineRecorder:
             return
         if event_type not in _KEEP_TYPES:
             return
+        if event_type == "turn" and payload.get("from_orchestrator"):
+            # プロット用にフレームごとに届く p_now（ターン取得ではない。値は maai_result にもある）
+            return
         if event_type == "asr_result" and not payload.get("is_final"):
             return
         if event_type in _MAAI_EVENTS:
@@ -286,7 +290,7 @@ def build_utterances(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
             utterances.append({"speaker": "user", "start": start_t, "end": end_t, "text": str(e["text"]).strip()})
 
     system_segments = _speech_segments(events, "system")
-    turn_times = [float(e["t"]) for e in events if e.get("type") == "turn"]
+    turn_events = [e for e in events if _is_turn_taking(e)]
     requests: list[tuple[float, dict[str, Any]]] = []
     for e in events:
         if not ((e.get("type") in ("llm_done", "request_opening_tts", "request_scheduled_exit_tts") or _is_backchannel(e))
@@ -294,11 +298,12 @@ def build_utterances(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
             continue
         t = float(e["t"])
         anchor = t
-        if e.get("type") == "llm_done":
+        if e.get("type") in ("llm_done", "request_scheduled_exit_tts"):
             # 返事は作り終える前から読み上げが始まる（ストリーミング）ので、その前のターン取得を起点にする
-            earlier = [x for x in turn_times if x <= t and t - x < 60.0]
+            earlier = [x for x in turn_events if float(x["t"]) <= t + 0.05 and t - float(x["t"]) < 60.0]
             if earlier:
-                anchor = earlier[-1]
+                anchor = float(earlier[-1]["t"])
+                e = {**e, "_turn": earlier[-1]}
         requests.append((anchor, e))
     requests.sort(key=lambda item: item[0])
     for i, (anchor, e) in enumerate(requests):
@@ -313,9 +318,20 @@ def build_utterances(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
         else:
             start = max(anchor, float(e["t"]) if _is_backchannel(e) else anchor)
             end = start + max(1.5, len(text) / 7.0)  # 音声が記録に無いときは文字数から見積もる
+        kind = {"request_opening_tts": "opening", "request_scheduled_exit_tts": "exit"}.get(
+            str(e.get("type")), "backchannel" if _is_backchannel(e) else "reply")
+        turn = e.get("_turn")
         utterances.append({"speaker": "system", "start": start, "end": end, "text": text,
-                           "backchannel": _is_backchannel(e)})
+                           "backchannel": _is_backchannel(e), "kind": kind,
+                           "turn": float(turn["t"]) if turn else None,
+                           "p_now": turn.get("probability") if turn else None})
     return sorted(utterances, key=lambda u: u["start"])
+
+
+def _is_turn_taking(e: dict[str, Any]) -> bool:
+    """対話サーバーがターンを取った瞬間の turn。from_orchestrator の付いた turn はプロット用に
+    フレームごとに届く p_now で、ターン取得ではない（以前の記録には混ざっている）。"""
+    return e.get("type") == "turn" and not e.get("from_orchestrator")
 
 
 def _is_backchannel(e: dict[str, Any]) -> bool:
@@ -357,7 +373,7 @@ def build_markers(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
             markers.append({"t": float(e["t"]), "label": "頷き", "detail": _nod_detail(e)})
             continue
         label = _EVENT_LABELS.get(str(kind))
-        if not label:
+        if not label or (kind == "turn" and not _is_turn_taking(e)):
             continue
         detail = ""
         if kind == "turn" and isinstance(e.get("probability"), (int, float)):
@@ -393,30 +409,39 @@ def _cell(value: Any) -> str:
 
 
 def build_turns(events: list[dict[str, Any]], utterances: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """ターンごとに、ユーザーが話し終えてから、ターン取得・システムが話し始めるまで。"""
+    """システムの返事（と終了時の発話）ごとに、ユーザーが話し終えてから、ターン取得・システムが話し始めるまで。
+
+    ユーザーの話し終わりは、返事の前にユーザーが話し始めた最後の区間の終わり（音声の大きさから。無ければ ASR の区間）。
+    その区間がシステムの話し始めより後まで続いていたら「重なり」（話し終わり→話し始めは負）。
+    """
+    user_segments = _speech_segments(events, "user") or [
+        (u["start"], u["end"]) for u in utterances if u["speaker"] == "user"]
+    user_segments.sort()
     turns = []
-    user_ends = sorted(u["end"] for u in utterances if u["speaker"] == "user")
-    user_ends += [end for _start, end in _speech_segments(events, "user")]
-    user_ends.sort()
-    # 相槌はユーザーの発話中の声なので、返事の始まりには数えない
-    system_starts = sorted(u["start"] for u in utterances if u["speaker"] == "system" and not u.get("backchannel"))
-    for e in events:
-        if e.get("type") != "turn":
+    prev_end = -math.inf
+    for u in utterances:
+        if u["speaker"] != "system" or u.get("backchannel"):
             continue
-        t = float(e["t"])
-        before = [x for x in user_ends if x <= t + 0.05]
-        after = [x for x in system_starts if x >= t - 0.05]
-        user_end = before[-1] if before else None
-        system_start = after[0] if after else None
+        if u.get("kind") == "opening":
+            prev_end = u["end"]
+            continue
+        start = u["start"]
+        heard = [seg for seg in user_segments if seg[0] < start - 0.05 and seg[1] >= prev_end - 0.5]
+        user_end = heard[-1][1] if heard else None
+        turn = u.get("turn")
         turns.append({
-            "turn": t,
-            "p_now": e.get("probability"),
+            "kind": u.get("kind") or "reply",
+            "text": u["text"],
+            "turn": turn,
+            "p_now": u.get("p_now"),
             "user_end": user_end,
-            "system_start": system_start,
-            "user_end_to_turn": (t - user_end) if user_end is not None else None,
-            "turn_to_system": (system_start - t) if system_start is not None else None,
-            "user_end_to_system": (system_start - user_end) if (system_start is not None and user_end is not None) else None,
+            "system_start": start,
+            "user_end_to_turn": (turn - user_end) if (turn is not None and user_end is not None) else None,
+            "turn_to_system": (start - turn) if turn is not None else None,
+            "user_end_to_system": (start - user_end) if user_end is not None else None,
+            "overlap": user_end is not None and user_end > start,
         })
+        prev_end = u["end"]
     return turns
 
 
@@ -444,6 +469,11 @@ def export(path: Path, *, video_start: float | None = None, offset: float = 0.0,
           f"- 時刻の起点：{base_note}（{datetime.fromtimestamp(base).isoformat(timespec='milliseconds')}）"]
     if obs_path:
         md.append(f"- 録画：{obs_path}")
+    gaps = sorted(t["user_end_to_system"] for t in turns if t["user_end_to_system"] is not None and not t["overlap"])
+    if gaps:
+        overlaps = sum(1 for t in turns if t["overlap"])
+        md.append(f"- 応答の間（ユーザーの話し終わり→システムの話し始め）：中央値 {gaps[len(gaps) // 2]:.2f} 秒"
+                  f"（{len(gaps)} 回。ユーザーの話の途中で話し始めた重なりが {overlaps} 回。詳しくは turns.csv）")
     md += ["", "| 時刻 | 話し手 | 発話 |", "|---|---|---|"]
     for u in utterances:
         who = "ユーザー" if u["speaker"] == "user" else "システム"
@@ -477,16 +507,20 @@ def export(path: Path, *, video_start: float | None = None, offset: float = 0.0,
     outputs["turns_csv"] = out_dir / f"{stem}.turns.csv"
     with open(outputs["turns_csv"], "w", encoding="utf-8-sig", newline="") as fh:
         w = csv.writer(fh)
-        w.writerow(["ターン取得（秒）", "p_now", "ユーザーの発話の終わり（秒）", "システムの発話の始まり（秒）",
-                    "話し終わり→ターン取得（秒）", "ターン取得→話し始め（秒）", "話し終わり→話し始め（秒）"])
+        w.writerow(["システムの話し始め（秒）", "時刻", "種類", "ユーザーの話し終わり（秒）", "ターン取得（秒）", "p_now",
+                    "話し終わり→ターン取得（秒）", "ターン取得→話し始め（秒）", "話し終わり→話し始め（秒）", "重なり", "発話"])
         fmt = lambda v: "" if v is None else f"{v:.3f}"  # noqa: E731
         for t in turns:
             w.writerow([
-                fmt(rel(t["turn"])),
-                "" if t["p_now"] is None else f"{float(t['p_now']):.2f}",
+                fmt(rel(t["system_start"])),
+                _fmt_clock(rel(t["system_start"])),
+                "終了時の発話" if t["kind"] == "exit" else "返事",
                 "" if t["user_end"] is None else fmt(rel(t["user_end"])),
-                "" if t["system_start"] is None else fmt(rel(t["system_start"])),
+                "" if t["turn"] is None else fmt(rel(t["turn"])),
+                "" if t["p_now"] is None else f"{float(t['p_now']):.2f}",
                 fmt(t["user_end_to_turn"]), fmt(t["turn_to_system"]), fmt(t["user_end_to_system"]),
+                "1" if t["overlap"] else "",
+                t["text"],
             ])
 
     # 頷きごとの形態（モデルの予測と、動きに使った値）
