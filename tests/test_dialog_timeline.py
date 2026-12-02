@@ -36,13 +36,19 @@ class RecorderTest(unittest.TestCase):
             rec.record({"type": "maai_result", "p_now": 0.3, "p_future": 0.4, "p_bins": list(range(20)), "extra": "x"})
             rec.record({"type": "history_snapshot", "history": ["a"] * 30})
             rec.record({"type": "llm_done", "assistant_text": "はい。", "history": ["a"]})
+            rec.record({"type": "maai_nod_result", "result": {
+                "p_nod": 0.6, "nod_range": 0.12, "nod_speed": 0.4, "nod_count_probs": [0.2, 0.7, 0.1],
+                "nod_swing_up_prob": 0.3, "maai_mode": "nod_para", "frame_index": 7}})
             rec.stop()
             rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
             kinds = [r["type"] for r in rows]
-            self.assertEqual(kinds, ["session_start", "asr_result", "maai_result", "llm_done", "session_stop"])
+            self.assertEqual(kinds, ["session_start", "asr_result", "maai_result", "llm_done", "maai_nod_result", "session_stop"])
             self.assertEqual(rows[0]["tts_engine"], "VOICEVOX-Core")
             self.assertEqual(set(rows[2]) - {"type", "t"}, {"p_now", "p_future"})
             self.assertNotIn("history", rows[3])
+            # 頷きの予測した形態（nod_*）は全部残し、ほかの値は落とす
+            self.assertEqual(set(rows[4]) - {"type", "t"},
+                             {"p_nod", "nod_range", "nod_speed", "nod_count_probs", "nod_swing_up_prob"})
 
     def test_speech_segments_come_from_audio_frames(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -94,6 +100,12 @@ class ExportTest(unittest.TestCase):
             {"type": "speech_segment", "channel": "system", "t": base + 9.0, "start": base + 7.0, "end": base + 8.9},
             {"type": "llm_done", "t": base + 7.5, "assistant_text": "本当に寒いですね。"},
             {"type": "nod_trigger_visual", "t": base + 4.5, "count": 2},
+            {"type": "request_nod_motion", "t": base + 4.5, "count": 2, "range_rad": 0.14, "velocity": 0.49,
+             "use_pre_rise": True, "chart_raw_range": 0.05, "chart_raw_speed": 0.4, "chart_swing_up_prob": 0.8,
+             "chart_p_nod": 0.66, "scale": 3.0, "speed_scale": 1.2, "buffer_frames": 4},
+            {"type": "maai_nod_result", "t": base + 4.4, "p_nod": 0.66, "nod_range": 0.05,
+             "nod_count_probs": [0.1, 0.8, 0.1]},
+            {"type": "maai_result", "t": base + 4.4, "p_now": 0.2, "p_future": 0.3},
             {"type": "request_interrupt", "t": base + 8.0},
             {"type": "obs_record_stopped", "t": base + 10.0, "output_path": "C:/rec/2026-12-02 10-00-00.mp4"},
         ]
@@ -123,7 +135,18 @@ class ExportTest(unittest.TestCase):
             self.assertIn(("6.400", "ターン取得", "p_now=0.81"), labels)
             self.assertIn(("5.800", "先読み開始", ""), labels)
             self.assertIn(("5.000", "相槌", "うん"), labels)
-            self.assertIn(("4.500", "頷き", "2 回"), labels)
+            self.assertIn(("4.500", "頷き", "2 回・振れ幅 0.140 rad・速さ 0.490・振り上げあり"), labels)
+            self.assertEqual(sum(1 for r in labels if r[1] == "頷き"), 1)
+
+            with open(out["nods_csv"], encoding="utf-8-sig") as fh:
+                nods = list(csv.reader(fh))
+            self.assertEqual(nods[0][:6], ["秒", "時刻", "回数", "振れ幅（rad）", "速さ", "振り上げ"])
+            self.assertEqual(nods[1][:8], ["4.500", "00:04.50", "2", "0.1400", "0.4900", "1", "0.0500", "0.4000"])
+
+            with open(out["maai_csv"], encoding="utf-8-sig") as fh:
+                frames = list(csv.reader(fh))
+            self.assertEqual(frames[0], ["秒", "種類", "p_nod", "nod_range", "nod_count_probs", "p_now", "p_future"])
+            self.assertEqual(frames[1], ["4.400", "maai_nod_result", "0.6600", "0.0500", "0.1000/0.8000/0.1000", "", ""])
             self.assertIn(("8.000", "割り込み", ""), labels)
 
             with open(out["turns_csv"], encoding="utf-8-sig") as fh:

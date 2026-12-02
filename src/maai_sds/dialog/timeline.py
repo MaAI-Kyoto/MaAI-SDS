@@ -47,8 +47,12 @@ _KEEP_TYPES = {
     "nod_trigger_visual",
     "request_nod_motion",
     "maai_result",
+    "maai_nod_result",
+    "maai_bc_result",
 }
-# MaAI の結果から残す値
+# MaAI の結果（フレームごと）から残す値。頷きの予測（nod_range・nod_speed・nod_count_probs・nod_swing_up_prob
+# など）は名前が nod_ で始まるので、それも全部残す。
+_MAAI_EVENTS = ("maai_result", "maai_nod_result", "maai_bc_result")
 _MAAI_KEYS = ("p_now", "p_future", "vad", "p_bc", "p_nod", "source_ts_end")
 _DROP_KEYS = {"audio", "audio_peaks", "history", "messages", "_src"}
 
@@ -182,8 +186,10 @@ class DialogTimelineRecorder:
             return
         if event_type == "asr_result" and not payload.get("is_final"):
             return
-        if event_type == "maai_result":
-            item = {k: payload[k] for k in _MAAI_KEYS if k in payload}
+        if event_type in _MAAI_EVENTS:
+            # 頷き・相槌の結果は {"result": {...}} で届く
+            source = payload.get("result") if isinstance(payload.get("result"), dict) else payload
+            item = {k: v for k, v in source.items() if k in _MAAI_KEYS or k.startswith("nod_")}
             if not item:
                 return
             item = {"type": event_type, "t": now, **_lighten(item)}
@@ -312,8 +318,21 @@ def _is_backchannel(e: dict[str, Any]) -> bool:
 _EVENT_LABELS = {
     "turn": "ターン取得",
     "request_interrupt": "割り込み",
-    "nod_trigger_visual": "頷き",
 }
+
+
+def _nod_detail(e: dict[str, Any]) -> str:
+    """頷きの形態（回数・振れ幅・速さ・振り上げ）。"""
+    parts = []
+    if isinstance(e.get("count"), (int, float)):
+        parts.append(f"{int(e['count'])} 回")
+    if isinstance(e.get("range_rad"), (int, float)):
+        parts.append(f"振れ幅 {float(e['range_rad']):.3f} rad")
+    if isinstance(e.get("velocity"), (int, float)):
+        parts.append(f"速さ {float(e['velocity']):.3f}")
+    if e.get("use_pre_rise"):
+        parts.append("振り上げあり")
+    return "・".join(parts)
 
 
 def build_markers(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -326,16 +345,43 @@ def build_markers(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if _is_backchannel(e):
             markers.append({"t": float(e["t"]), "label": "相槌", "detail": str(e.get("assistant_text") or "").strip()})
             continue
+        if kind == "request_nod_motion":
+            markers.append({"t": float(e["t"]), "label": "頷き", "detail": _nod_detail(e)})
+            continue
         label = _EVENT_LABELS.get(str(kind))
         if not label:
             continue
         detail = ""
         if kind == "turn" and isinstance(e.get("probability"), (int, float)):
             detail = f"p_now={float(e['probability']):.2f}"
-        elif kind == "nod_trigger_visual" and e.get("count"):
-            detail = f"{int(e['count'])} 回"
         markers.append({"t": float(e["t"]), "label": label, "detail": detail})
     return markers
+
+
+# 頷きごとの表（*.nods.csv）の列：記録の名前と見出し
+_NOD_COLUMNS = (
+    ("count", "回数"),
+    ("range_rad", "振れ幅（rad）"),
+    ("velocity", "速さ"),
+    ("use_pre_rise", "振り上げ"),
+    ("chart_raw_range", "モデルの振れ幅"),
+    ("chart_raw_speed", "モデルの速さ"),
+    ("chart_swing_up_prob", "振り上げの確率"),
+    ("chart_p_nod", "p_nod"),
+    ("scale", "振れ幅の倍率"),
+    ("speed_scale", "速さの倍率"),
+    ("buffer_frames", "使ったフレーム数"),
+)
+
+
+def _cell(value: Any) -> str:
+    if isinstance(value, bool):
+        return "1" if value else "0"
+    if isinstance(value, float):
+        return f"{value:.4f}"
+    if isinstance(value, (list, tuple)):
+        return "/".join(_cell(v) for v in value)
+    return "" if value is None else str(value)
 
 
 def build_turns(events: list[dict[str, Any]], utterances: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -434,6 +480,29 @@ def export(path: Path, *, video_start: float | None = None, offset: float = 0.0,
                 "" if t["system_start"] is None else fmt(rel(t["system_start"])),
                 fmt(t["user_end_to_turn"]), fmt(t["turn_to_system"]), fmt(t["user_end_to_system"]),
             ])
+
+    # 頷きごとの形態（モデルの予測と、動きに使った値）
+    outputs["nods_csv"] = out_dir / f"{stem}.nods.csv"
+    with open(outputs["nods_csv"], "w", encoding="utf-8-sig", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["秒", "時刻"] + [label for _key, label in _NOD_COLUMNS])
+        for e in events:
+            if e.get("type") == "request_nod_motion":
+                w.writerow([f"{rel(e['t']):.3f}", _fmt_clock(rel(e["t"]))] + [_cell(e.get(key)) for key, _label in _NOD_COLUMNS])
+
+    # MaAI のフレームごとの予測（グラフを描き直すとき用）。列は記録にある値の和
+    frames = [e for e in events if e.get("type") in _MAAI_EVENTS]
+    columns: list[str] = []
+    for e in frames:
+        for key in e:
+            if key not in ("type", "t") and key not in columns:
+                columns.append(key)
+    outputs["maai_csv"] = out_dir / f"{stem}.maai.csv"
+    with open(outputs["maai_csv"], "w", encoding="utf-8-sig", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["秒", "種類"] + columns)
+        for e in frames:
+            w.writerow([f"{rel(e['t']):.3f}", e["type"]] + [_cell(e.get(key)) for key in columns])
     return outputs
 
 
