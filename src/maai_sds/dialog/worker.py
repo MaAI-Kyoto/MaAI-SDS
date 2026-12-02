@@ -334,7 +334,9 @@ def main() -> int:
     DISPATCH: dict[str, "object"] = {
         "_orch_internal_mmd_complete": _h_internal_mmd_complete,
         # voice dialog lifecycle
-        "start_voice_dialog": lambda p: runtime.handle_start_voice_dialog(_settings_from_payload(p)),
+        "start_voice_dialog": lambda p: runtime.handle_start_voice_dialog(
+            _settings_from_payload(p), keep_asr=bool(p.get("keep_asr")), keep_maai=bool(p.get("keep_maai"))
+        ),
         "stop_voice_dialog": runtime.handle_stop_voice_dialog,
         # ensure_* 完了後に runtime から event_queue 経由で戻され、対話 state 起動をループ上で実行する。
         "_vd_start_finalize": runtime.finalize_start_voice_dialog,

@@ -3791,7 +3791,13 @@ class MMDAgentController(
                 tts_engine=engine,
             )
             if not self._send_dialog_orchestrator_command(
-                {"type": "start_voice_dialog", "settings": settings}
+                {
+                    "type": "start_voice_dialog",
+                    "settings": settings,
+                    # 時間で終わる対話（scheduled_exit）は対話サーバーが自分で止めるので、残すものを先に伝える
+                    "keep_maai": self._voice_dialog_maai_preexisting,
+                    "keep_asr": self._voice_dialog_asr_preexisting,
+                }
             ):
                 self._timeline_release("voice_dialog")
                 raise RuntimeError("対話オーケストレーターへの開始コマンド送信に失敗しました。")
@@ -3825,6 +3831,10 @@ class MMDAgentController(
             self._send_dialog_orchestrator_tts_done(playback_aborted=True)
         except Exception:
             pass
+        self._finish_voice_dialog_stop()
+
+    def _finish_voice_dialog_stop(self) -> None:
+        """対話を止めたあとの Qt 側の後始末（停止ボタンでも、時間で終わったとき（対話サーバーが止めた）でも）。"""
         self._voice_dialog_active = False
         self._voice_dialog_starting = False
         # OBS を止める（下の _obs_remote_release_voice）より前に閉じると保存先が入らないので、ここでは閉じない

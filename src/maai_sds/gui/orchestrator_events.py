@@ -53,6 +53,11 @@ class OrchestratorEventMixin:
         if msg:
             self.voice_dialog_status_label.setText(msg)
             self.process_output_signal.emit(f"[DialogOrchestrator] {msg}")
+        if state == "stopping" and (self._voice_dialog_active or self._voice_dialog_starting):
+            # 停止ボタンなら _stop_voice_dialog が先に active を下ろしている。まだ動いている扱いなら
+            # 対話サーバーが自分で止めた（時間で終わった）ので、録画の停止・時系列の保存などをここでする。
+            self._finish_voice_dialog_stop()
+            return
         if state in {"running", "starting"}:
             self._voice_dialog_active = state == "running"
             self._voice_dialog_starting = state == "starting"

@@ -35,6 +35,12 @@ from ..mmd.blink import (
     sanitize_blink_morph,
 )
 
+_L16_BYTES_PER_SEC = 16000 * 2  # audio_output へ渡す PCM（16kHz / 16bit / 1ch）
+# 終了時の発話が鳴り終わってから対話を止めるまでの余裕（audio_output・MMD 側のバッファの分）。
+_EXIT_SPEECH_TAIL_SEC = 0.8
+_EXIT_SPEECH_MAX_WAIT_SEC = 60.0
+
+
 def _tts_config_digest(config: object) -> str:
     """TTS ワーカー設定の指紋。GUI が「起動し直すか」を判断するために使う。
 
@@ -131,6 +137,9 @@ class VoiceDialogRuntime:
         self._vd_nonstream_stop_flag = threading.Event()
         self._vd_scheduled_exit_pending: dict[str, bool] = {"flag": False}
         self._tail_done_timer: threading.Timer | None = None
+        self._vd_keep: dict[str, bool] = {"asr": False, "maai": False}
+        # nonstream の発話が鳴り終わる見込みの時刻（time.monotonic）。source ごと。
+        self._nonstream_playout_end: dict[str, float] = {}
         self._tail_done_timer_lock = threading.Lock()
         # _orch_vd_tts_state の tail_gen / tail_pending は _after_llm_done スレッドと
         # on_mmd_send_complete (メインループ) が同時アクセスするため専用ロックで保護する。
@@ -258,10 +267,19 @@ class VoiceDialogRuntime:
                     event_queue.put({"type": "stop_voice_dialog"})
                 return
             if text:
-                def _on_done(aborted: bool) -> None:
-                    self.fire_tts_done_safe(playback_aborted=aborted)
+                def _stop_if_still_pending() -> None:
                     if self.consume_scheduled_exit_pending():
                         event_queue.put({"type": "stop_voice_dialog"})
+
+                def _on_done(aborted: bool) -> None:
+                    self.fire_tts_done_safe(playback_aborted=aborted)
+                    # on_done は音声を audio_output へ渡し終えた時点で呼ばれ、再生はまだ続いている。
+                    # すぐ止めると停止の interrupt で終了時の発話が途中で切れるので、再生し終わるまで待つ。
+                    wait = 0.0 if aborted else self.nonstream_playout_remaining("scheduled_exit")
+                    if wait > 0:
+                        threading.Timer(wait + _EXIT_SPEECH_TAIL_SEC, _stop_if_still_pending).start()
+                    else:
+                        _stop_if_still_pending()
                 # 終了時の発話は、ユーザーが話していても最後まで流す（開始時の発話と同じ）。
                 # 直前の割り込みの停止フラグが残っていると、合成した音声が捨てられて無音のまま対話が止まる。
                 self.clear_interrupt_stop()
@@ -346,6 +364,13 @@ class VoiceDialogRuntime:
 
     def set_scheduled_exit_pending(self, flag: bool) -> None:
         self._vd_scheduled_exit_pending["flag"] = bool(flag)
+
+    def nonstream_playout_remaining(self, source: str) -> float:
+        """source の nonstream の発話が鳴り終わるまでの残り秒数（見込み。わからなければ 0）。"""
+        end = self._nonstream_playout_end.get(source)
+        if end is None:
+            return 0.0
+        return max(0.0, min(_EXIT_SPEECH_MAX_WAIT_SEC, end - time.monotonic()))
 
     def consume_scheduled_exit_pending(self) -> bool:
         if self._vd_scheduled_exit_pending.get("flag"):
@@ -2601,6 +2626,21 @@ class VoiceDialogRuntime:
         if inject_only:
             no_inject = False
 
+        # 音声は合成した分だけ先に audio_output へ渡し、向こうが実時間で鳴らす。
+        # 最初に渡した時刻 + 渡した長さ が鳴り終わりの見込み（遅れて届いた分は届いた時刻で延ばす）。
+        playout = {"t0": None, "bytes": 0}
+        self._nonstream_playout_end.pop(source, None)
+
+        def _route(sub: bytes, do_inject: bool) -> None:
+            now = time.monotonic()
+            if playout["t0"] is None:
+                playout["t0"] = now
+            playout["bytes"] += len(sub)
+            heard = float(playout["t0"]) + playout["bytes"] / _L16_BYTES_PER_SEC
+            prev = self._nonstream_playout_end.get(source, 0.0)
+            self._nonstream_playout_end[source] = max(heard, prev, now + len(sub) / _L16_BYTES_PER_SEC)
+            self._tts_router.route_pcm_l16le(sub, inject_maai=do_inject, inject_only=inject_only)
+
         def _runner() -> None:
             playback_aborted = True
             try:
@@ -2661,9 +2701,7 @@ class VoiceDialogRuntime:
                                         except Exception:
                                             pass
                             for sub in tps.split_pcm_into_frames(chunk_l16le):
-                                self._tts_router.route_pcm_l16le(
-                                    sub, inject_maai=do_inject, inject_only=inject_only
-                                )
+                                _route(sub, do_inject)
 
                         try:
                             self._tts_router.synthesize_l16be(engine, tin, utterance, on_chunk=_on_ns_chunk)
@@ -2730,9 +2768,7 @@ class VoiceDialogRuntime:
                                             self.emit_tts_latency_on_first_audible()
                                         except Exception:
                                             pass
-                            self._tts_router.route_pcm_l16le(
-                                sub, inject_maai=do_inject, inject_only=inject_only
-                            )
+                            _route(sub, do_inject)
                         if not inject_only:
                             try:
                                 self._tts_router.enqueue_break({"type": "tts_play_break"})
@@ -2836,7 +2872,11 @@ class VoiceDialogRuntime:
         if self._orchestrator is not None:
             self._orchestrator.start(settings_obj)
 
-    def handle_start_voice_dialog(self, settings_obj: dict) -> None:
+    def handle_start_voice_dialog(self, settings_obj: dict, *, keep_asr: bool = False, keep_maai: bool = False) -> None:
+        # 開始前から動いていた ASR / MaAI は、停止時に残す。Qt の停止ボタンは keep_* を付けて送るが、
+        # 時間で終わる対話（scheduled_exit）はここから止めるので、開始時に覚えておく。
+        self._vd_keep = {"asr": bool(keep_asr), "maai": bool(keep_maai)}
+        self.set_scheduled_exit_pending(False)
         self._emit({"type": "status", "state": "starting", "message": "音声対話：起動中…"})
         with self._vd_lifecycle_lock:
             self._vd_start_epoch += 1
@@ -2860,8 +2900,10 @@ class VoiceDialogRuntime:
         self._relay_mmd_burst_setting(settings_obj)
 
     def handle_stop_voice_dialog(self, payload: dict) -> None:
-        keep_maai = bool(payload.get("keep_maai", False))
-        keep_asr = bool(payload.get("keep_asr", False))
+        keep_maai = bool(payload.get("keep_maai", self._vd_keep.get("maai", False)))
+        keep_asr = bool(payload.get("keep_asr", self._vd_keep.get("asr", False)))
+        # 手で止めたら、終了時の発話のあとの停止（タイマー）はもう要らない
+        self.set_scheduled_exit_pending(False)
         # 進行中 start の finalize を無効化（停止後に再起動させないため）。
         with self._vd_lifecycle_lock:
             self._vd_start_epoch += 1

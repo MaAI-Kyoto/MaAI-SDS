@@ -1483,6 +1483,9 @@ def create_app(
                 module: str(states.get(module, "")).lower() in ("running", "starting")
                 for module in ("asr", "maai")
             }
+            # 時間で終わる対話は対話サーバーが自分で止めるので、残すものを開始時に伝えておく
+            payload.setdefault("keep_asr", app.state.voice_preexisting["asr"])
+            payload.setdefault("keep_maai", app.state.voice_preexisting["maai"])
         elif kind == "stop_voice_dialog":
             preexisting = getattr(app.state, "voice_preexisting", {}) or {}
             payload.setdefault("keep_asr", bool(preexisting.get("asr", False)))
