@@ -64,7 +64,9 @@ class _FakeObs:
                 "requestType": req["requestType"], "requestId": req["requestId"],
                 "requestStatus": status,
                 "responseData": {"outputPath": "C:/rec/2026-12-02 10-00-00.mp4"}
-                if req["requestType"] == "StopRecord" else {"obsVersion": "31.0.0"},
+                if req["requestType"] == "StopRecord"
+                else {"outputActive": False} if req["requestType"] == "GetRecordStatus"
+                else {"obsVersion": "31.0.0"},
             }}))
             try:
                 await ws.recv()
@@ -116,6 +118,11 @@ class ObsRemoteTest(unittest.TestCase):
         self.assertNotIn("authentication", srv.identify)
         self.assertEqual(srv.identify["eventSubscriptions"], 0)
 
+    def test_record_status(self) -> None:
+        srv = self._server(None)
+        self.assertEqual(remote.record_active("127.0.0.1", srv.port, ""), (True, None, False))
+        self.assertEqual(srv.requests, ["GetRecordStatus"])
+
     def test_correct_password(self) -> None:
         srv = self._server("pw123")
         self.assertEqual(remote.start_record("127.0.0.1", srv.port, "pw123"), (True, None))
@@ -146,6 +153,49 @@ class ObsRemoteTest(unittest.TestCase):
         ok, err = remote.test_connection("127.0.0.1", port, "", timeout=2)
         self.assertFalse(ok)
         self.assertTrue(err)
+
+
+
+class _Ctl:
+    """ObsRemoteMixin の録画の参照の数え方だけを試す（OBS への要求は差し替える）。"""
+
+    def __init__(self) -> None:
+        from maai_sds.gui.obs_mixin import ObsRemoteMixin
+
+        self._mixin = ObsRemoteMixin
+        self._obs_remote_refcount = 0
+        self.logs: list[str] = []
+        self.process_output_signal = type("S", (), {"emit": lambda _s, m: self.logs.append(m)})()
+
+    def _get_obs_remote_connection(self):
+        return "127.0.0.1", 4455, ""
+
+    def start(self) -> bool:
+        return self._mixin._obs_remote_try_start(self)
+
+
+class SharedRecordingTest(unittest.TestCase):
+    def test_restarts_when_recording_was_stopped_in_obs(self) -> None:
+        from unittest.mock import patch
+
+        ctl = _Ctl()
+        calls: list[str] = []
+        with patch.object(remote, "start_record", lambda *a, **k: (calls.append("start") or (True, None))),              patch.object(remote, "record_active", lambda *a, **k: (True, None, False)):
+            self.assertTrue(ctl.start())   # MaAI テストで録画開始
+            self.assertTrue(ctl.start())   # 対話：OBS で止められていたので始め直す
+        self.assertEqual(calls, ["start", "start"])
+        self.assertEqual(ctl._obs_remote_refcount, 2)
+
+    def test_keeps_the_running_recording(self) -> None:
+        from unittest.mock import patch
+
+        ctl = _Ctl()
+        calls: list[str] = []
+        with patch.object(remote, "start_record", lambda *a, **k: (calls.append("start") or (True, None))),              patch.object(remote, "record_active", lambda *a, **k: (True, None, True)):
+            ctl.start()
+            ctl.start()
+        self.assertEqual(calls, ["start"])
+        self.assertIn("継続", ctl.logs[-1])
 
 
 if __name__ == "__main__":
