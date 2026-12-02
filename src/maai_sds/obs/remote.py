@@ -125,5 +125,14 @@ def stop_record_with_path(
         return False, str(ex), ""
 
 
+def record_active(host: str, port: int, password: str, *, timeout: float = 5.0) -> tuple[bool, str | None, bool]:
+    """OBS が今録画しているか（GetRecordStatus の outputActive）。失敗なら (False, 理由, False)。"""
+    try:
+        data = request(host, port, password or "", "GetRecordStatus", timeout=timeout)
+        return True, None, bool(data.get("outputActive"))
+    except Exception as ex:
+        return False, str(ex), False
+
+
 def test_connection(host: str, port: int, password: str, *, timeout: float = 5.0) -> tuple[bool, str | None]:
     return _run(host, port, password, "GetVersion", timeout)

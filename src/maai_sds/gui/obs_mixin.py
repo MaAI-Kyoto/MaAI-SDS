@@ -37,10 +37,24 @@ class ObsRemoteMixin:
 
     def _obs_remote_try_start(self) -> bool:
         self._obs_remote_refcount += 1
-        if self._obs_remote_refcount > 1:
-            self.process_output_signal.emit(f"[OBS] 録画セッション継続（参照 {self._obs_remote_refcount}）")
-            return True
         host, port, password = self._get_obs_remote_connection()
+        if self._obs_remote_refcount > 1:
+            # 別の用途（MaAI テストなど）で始めた録画を続けて使う。ただし OBS の画面で止められていることが
+            # あり、そのままだと録れていないのに「継続」になる。止まっていたら録画を始め直す。
+            checked, _err, active = obs_remote.record_active(host, port, password)
+            if not checked or active:
+                self.process_output_signal.emit(f"[OBS] 録画セッション継続（参照 {self._obs_remote_refcount}）")
+                return True
+            ok, err = obs_remote.start_record(host, port, password)
+            if ok:
+                self.process_output_signal.emit(f"[OBS] 録画が止まっていたので開始し直しました ({host}:{port})")
+                timeline = getattr(self, "_timeline", None)
+                if timeline is not None:
+                    timeline.note_obs("obs_record_started")
+            else:
+                self.process_output_signal.emit(f"[OBS] 録画開始に失敗: {err}")
+            # 参照は保ったまま（他の用途の解放と数を合わせる）
+            return True
         ok, err = obs_remote.start_record(host, port, password)
         if ok:
             self.process_output_signal.emit(f"[OBS] 録画開始 ({host}:{port})")
