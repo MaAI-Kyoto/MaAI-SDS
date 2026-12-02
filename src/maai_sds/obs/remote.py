@@ -114,5 +114,16 @@ def stop_record(host: str, port: int, password: str, *, timeout: float = 15.0) -
     return _run(host, port, password, "StopRecord", timeout)
 
 
+def stop_record_with_path(
+    host: str, port: int, password: str, *, timeout: float = 15.0
+) -> tuple[bool, str | None, str]:
+    """録画を止め、OBS が返す保存先（outputPath）も返す。失敗なら (False, 理由, "")。"""
+    try:
+        data = request(host, port, password or "", "StopRecord", timeout=timeout)
+        return True, None, str(data.get("outputPath") or "")
+    except Exception as ex:
+        return False, str(ex), ""
+
+
 def test_connection(host: str, port: int, password: str, *, timeout: float = 5.0) -> tuple[bool, str | None]:
     return _run(host, port, password, "GetVersion", timeout)

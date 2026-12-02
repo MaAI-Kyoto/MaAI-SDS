@@ -51,6 +51,7 @@ from ..llm import admin_http as _llm_admin_http
 from ..obs import remote as obs_remote
 from ..tts import playback_service as tps
 from ..dialog import settings as vds
+from ..dialog.timeline import DialogTimelineRecorder
 from .obs_mixin import ObsRemoteMixin
 from .module_status_mixin import ModuleStatusPanelMixin
 from .qwen_asr_mixin import QwenAsrServerMixin
@@ -322,6 +323,8 @@ class MMDAgentController(
         self._obs_remote_refcount: int = 0
         self._obs_acquired_maai: bool = False
         self._obs_acquired_voice: bool = False
+        # 音声対話の間のイベントを時刻付きで残す（logs/timeline。動画編集用の会話ログ・字幕・マーカーの元）
+        self._timeline = DialogTimelineRecorder(_paths.logs_dir() / "timeline")
         self._obs_acquired_manual: bool = False
         self._llm_model_by_backend: dict[str, str] = {
             "LM Studio": "",
@@ -3090,6 +3093,11 @@ class MMDAgentController(
         payload = payload_obj if isinstance(payload_obj, dict) else {}
         event_type = str(payload.get("type", "")).strip().lower()
         src_early = str(payload.get("_src", "")).strip().lower()
+        if self._timeline.active:
+            try:
+                self._timeline.record(payload)
+            except Exception:  # noqa: BLE001 - 記録の失敗で対話を止めない
+                pass
 
         handler = ORCH_EVENT_HANDLERS_EARLY.get(event_type)
         if handler is not None:
@@ -3838,9 +3846,18 @@ class MMDAgentController(
                     settings["tts_stream_inputs"]["template"] = self._load_tts_template_dict()
             except Exception:
                 settings["tts_stream_inputs"] = {}
+            try:
+                timeline_path = self._timeline.start({
+                    "asr_engine": str((asr_cfg or {}).get("asr_engine", "")) if isinstance(asr_cfg, dict) else "",
+                    "tts_engine": engine,
+                })
+                self.process_output_signal.emit(f"[VoiceDialog] 対話の時系列を記録します: {timeline_path}")
+            except Exception as ex:  # noqa: BLE001 - 記録できなくても対話は始める
+                self.process_output_signal.emit(f"[VoiceDialog] 対話の時系列を記録できません: {ex}")
             if not self._send_dialog_orchestrator_command(
                 {"type": "start_voice_dialog", "settings": settings}
             ):
+                self._timeline.stop()
                 raise RuntimeError("対話オーケストレーターへの開始コマンド送信に失敗しました。")
             self._open_console_window()
             self._open_maai_plot_window()
@@ -3874,6 +3891,7 @@ class MMDAgentController(
             pass
         self._voice_dialog_active = False
         self._voice_dialog_starting = False
+        # OBS を止める（下の _obs_remote_release_voice）より前に閉じると保存先が入らないので、ここでは閉じない
         if not self._voice_dialog_maai_preexisting:
             self._teardown_maai_ipc()
         # 対話が ASR を新規起動していた場合（preexisting でない）、stop は keep_asr=False で
@@ -3883,6 +3901,13 @@ class MMDAgentController(
             self._asr_ready = False
             self._set_asr_controls_state()
         self._obs_remote_release_voice()
+        if self._timeline.active:
+            path = self._timeline.path
+            self._timeline.stop()
+            self.process_output_signal.emit(
+                f"[VoiceDialog] 対話の時系列を保存しました: {path}"
+                f"（会話ログ・字幕は python -m maai_sds.dialog.timeline \"{path}\"）"
+            )
         self._set_voice_dialog_controls_state()
         self.voice_dialog_status_label.setText("音声対話：停止")
         self.process_output_signal.emit("[VoiceDialog] 音声対話を終了しました。")

@@ -62,7 +62,9 @@ class _FakeObs:
                 status["comment"] = "Output already active."
             await ws.send(json.dumps({"op": 7, "d": {
                 "requestType": req["requestType"], "requestId": req["requestId"],
-                "requestStatus": status, "responseData": {"obsVersion": "31.0.0"},
+                "requestStatus": status,
+                "responseData": {"outputPath": "C:/rec/2026-12-02 10-00-00.mp4"}
+                if req["requestType"] == "StopRecord" else {"obsVersion": "31.0.0"},
             }}))
             try:
                 await ws.recv()
@@ -105,6 +107,12 @@ class ObsRemoteTest(unittest.TestCase):
         self.assertEqual(remote.stop_record("127.0.0.1", srv.port, ""), (True, None))
         self.assertEqual(remote.test_connection("127.0.0.1", srv.port, ""), (True, None))
         self.assertEqual(srv.requests, ["StartRecord", "StopRecord", "GetVersion"])
+
+    def test_stop_returns_the_saved_file(self) -> None:
+        # 会話ログ・字幕（dialog/timeline.py）に、どの録画のものかを残すため
+        srv = self._server(None)
+        self.assertEqual(remote.stop_record_with_path("127.0.0.1", srv.port, ""),
+                         (True, None, "C:/rec/2026-12-02 10-00-00.mp4"))
         self.assertNotIn("authentication", srv.identify)
         self.assertEqual(srv.identify["eventSubscriptions"], 0)
 

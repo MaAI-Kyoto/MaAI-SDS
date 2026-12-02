@@ -44,6 +44,9 @@ class ObsRemoteMixin:
         ok, err = obs_remote.start_record(host, port, password)
         if ok:
             self.process_output_signal.emit(f"[OBS] 録画開始 ({host}:{port})")
+            timeline = getattr(self, "_timeline", None)
+            if timeline is not None:
+                timeline.note_obs("obs_record_started")  # 会話ログ・字幕の時刻を録画の時間に直すため
             return True
         self._obs_remote_refcount -= 1
         self.process_output_signal.emit(f"[OBS] 録画開始に失敗: {err}")
@@ -57,9 +60,12 @@ class ObsRemoteMixin:
             self.process_output_signal.emit(f"[OBS] 参照解放（残り {self._obs_remote_refcount}）")
             return
         host, port, password = self._get_obs_remote_connection()
-        ok, err = obs_remote.stop_record(host, port, password)
+        ok, err, output_path = obs_remote.stop_record_with_path(host, port, password)
         if ok:
-            self.process_output_signal.emit(f"[OBS] 録画停止 ({host}:{port})")
+            self.process_output_signal.emit(f"[OBS] 録画停止 ({host}:{port})" + (f" {output_path}" if output_path else ""))
+            timeline = getattr(self, "_timeline", None)
+            if timeline is not None:
+                timeline.note_obs("obs_record_stopped", output_path=output_path)
         else:
             self.process_output_signal.emit(f"[OBS] 録画停止に失敗: {err}")
 
