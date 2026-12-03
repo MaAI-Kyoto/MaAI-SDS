@@ -250,6 +250,8 @@ class VoiceDialogRuntime:
             if text:
                 def _on_done(aborted: bool, _src: str = source) -> None:
                     self.fire_tts_done_safe(playback_aborted=aborted)
+                # 相槌は返事の読み上げとは別。鳴らし終えたことを tts_done として知らせると、
+                # 読み上げ中の返事まで終わったことになり（履歴の確定・相槌の解禁）、返事の合間に次の相槌が入る。
                 self.speak_nonstream_async(
                     text,
                     allow_inactive=allow_inactive,
@@ -257,7 +259,7 @@ class VoiceDialogRuntime:
                     inject_only=inject_only,
                     no_inject=no_inject,
                     source=source or "nonstream",
-                    on_done=_on_done,
+                    on_done=None if allow_inactive else _on_done,
                 )
 
         def _on_request_interrupt(reason: str) -> None:

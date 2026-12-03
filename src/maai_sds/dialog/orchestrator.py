@@ -31,6 +31,10 @@ def _maai_audio_timeline_extra(payload: dict[str, Any]) -> dict[str, object]:
             pass
     return out
 
+
+# ターンを取ってから返事を読み上げ終えるまで相槌を止める上限（読み上げ終わりの知らせが来ないとき用）
+_REPLY_PRIORITY_MAX_SEC = 30.0
+
 @dataclass
 class DialogOrchestratorState:
     active: bool = False
@@ -66,6 +70,8 @@ class DialogOrchestratorState:
     streaming_user_row_by_utterance: dict[int, int] = field(default_factory=dict)
     last_turn_ts: float | None = None
     last_turn_wall_ts: float | None = None
+    # 返事の読み上げが終わった（止めた）時刻。ターン取得から読み上げ終わりまでは相槌を打たない
+    last_tts_done_wall_ts: float | None = None
     prev_turn_probability: float | None = None
     prev_p_future: float | None = None
     # p_future しきい値上抜けで開始した LLM/TTS 先読み（ターン未取得）。
@@ -395,6 +401,26 @@ class DialogOrchestrator:
         llm_finished 後〜最初の可聴前の短い隙間では tts_audible_detected が False のため相槌可。
         """
         return bool(self.state.tts_audible_detected)
+
+    def _main_reply_has_priority(self) -> bool:
+        """本番の返事を相槌より優先する間は真（このあいだ相槌を打たない）。
+
+        返事の音が鳴り始めてから（_main_assistant_tts_busy）だけ止めていたので、ターンを取ってから
+        鳴り始めるまでや、先読みで返事を作っている間に相槌が出て、返事の直前や合間に挟まっていた。
+        - 先読みで返事を作っている・作って待っている間（ユーザーがまだ話していても、すぐ返事に入るため）
+        - ターンを取ってから、返事（開始・終了時の発話を含む）を読み上げ終える（止める）まで
+        ターン取得のあと読み上げ終わりの知らせが来ないときに相槌が止まったままにならないよう、上限を置く。
+        """
+        st = self.state
+        if self._main_assistant_tts_busy() or st.waiting_tts_audible:
+            return True
+        if str(st.pending_assistant_text or "").strip() or st.prefetch_active:
+            return True
+        turn = st.last_turn_wall_ts
+        if turn is None:
+            return False
+        done = st.last_tts_done_wall_ts
+        return (done is None or done < turn) and (time.time() - turn) < _REPLY_PRIORITY_MAX_SEC
 
     def _select_backchannel_text(self) -> str:
         dictionary_path = str(self.settings.get("maai_backchannel_dictionary_path", "")).strip()
@@ -1264,7 +1290,7 @@ class DialogOrchestrator:
                 self.state.backchannel_prob_dropped
                 and self.state.backchannel_consecutive_over_threshold >= required_frames
                 and elapsed >= self._backchannel_min_interval_sec()
-                and (not self._main_assistant_tts_busy())
+                and (not self._main_reply_has_priority())
             ):
                 assistant_text = self._select_backchannel_text().strip()
                 if assistant_text:
@@ -1911,6 +1937,7 @@ class DialogOrchestrator:
         return self._dispatch_then_return([{"type": "history_snapshot", "history": self.history_snapshot()}])
 
     def on_tts_done(self, *, playback_aborted: bool = False) -> list[dict[str, object]]:
+        self.state.last_tts_done_wall_ts = time.time()
         if playback_aborted:
             self.state.pending_assistant_text = None
             self.state.waiting_tts_audible = False
