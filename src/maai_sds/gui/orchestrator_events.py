@@ -84,6 +84,7 @@ class OrchestratorEventMixin:
                 self._voice_dialog_pending_texts = [str(x) for x in pending]
             if partial is not None:
                 self._voice_dialog_current_partial = str(partial)
+            self._voice_dialog_clear_finished_stream(history)
             tb = history.get("turn_blocked_until_user_speech")
             if tb is None:
                 tb = history.get("turn_locked_until_tts_done")
@@ -447,12 +448,37 @@ class OrchestratorEventMixin:
     def _orch_ev_llm_chunk(self, payload: dict, event_type: str) -> None:
         assistant_text = str(payload.get("assistant_text", ""))
         if self._voice_dialog_active or self._voice_dialog_starting:
+            self._voice_dialog_llm_streaming = True
+            self._voice_dialog_stream_shown = True
             self.voice_dialog_llm_chunk_signal.emit({"assistant_text": assistant_text})
         return
+
+    def _voice_dialog_clear_finished_stream(self, history: dict) -> None:
+        """返事が終わったら（読み上げ終えた・途中で止めた・取り消した）「生成中」の欄を空にする。
+
+        欄は履歴の最後の応答と同じ文になったときだけ空になっていたので、途中で止めた返事
+        （履歴には鳴らした分だけ入る）や鳴らさずに捨てた先読みの返事が、次の返事まで残っていた。
+        生成中か、作り終えて鳴らし終えるまで（pending_assistant_text）のどちらでもなければ終わり。
+        空にするのも chunk と同じシグナルで送るので、先に届いた chunk に上書きされない。
+        """
+        if "llm_in_progress" not in history or "pending_assistant_text" not in history:
+            return
+        if not getattr(self, "_voice_dialog_stream_shown", False):
+            return
+        alive = (
+            bool(getattr(self, "_voice_dialog_llm_streaming", False))
+            or bool(history.get("llm_in_progress"))
+            or bool(str(history.get("pending_assistant_text") or "").strip())
+        )
+        if alive:
+            return
+        self._voice_dialog_stream_shown = False
+        self.voice_dialog_llm_chunk_signal.emit({"assistant_text": ""})
 
     def _orch_ev_llm_done(self, payload: dict, event_type: str) -> None:
         ok = bool(payload.get("ok", False))
         assistant_text = str(payload.get("assistant_text", ""))
+        self._voice_dialog_llm_streaming = False
         if self._voice_dialog_active or self._voice_dialog_starting:
             error = "" if ok else str(payload.get("error", "") or "").strip()
             self.process_output_signal.emit(

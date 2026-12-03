@@ -313,6 +313,9 @@ class MMDAgentController(
         self._voice_dialog_tts_segments_snapshot: list[str] = []
         self._voice_dialog_tts_snap_prefix: str = ""
         self._voice_dialog_streaming_assistant_full: str = ""
+        # 「生成中」の欄に返事を出しているか・LLM が書いている途中か（返事が終わったら欄を空にする）
+        self._voice_dialog_stream_shown = False
+        self._voice_dialog_llm_streaming = False
         # 開始時発話ありのとき _ensure_voice_dialog_modules_ready で LLM ウォームアップを送らず、開始発話 TTS 完了後に送る
         self._llm_test_tts_confirmed_segments: list[str] = []
         self._llm_test_streaming_assistant_full: str = ""
@@ -3752,6 +3755,12 @@ class MMDAgentController(
             return
         if self._voice_dialog_active or self._voice_dialog_starting:
             return
+        # 前の対話の返事が「生成中」の欄に残らないようにする
+        self._voice_dialog_streaming_assistant_full = ""
+        self._voice_dialog_tts_confirmed_segments.clear()
+        self._voice_dialog_stream_shown = False
+        self._voice_dialog_llm_streaming = False
+        self._render_voice_dialog_live()
         try:
             self._voice_dialog_starting = True
             self._set_voice_dialog_controls_state()
