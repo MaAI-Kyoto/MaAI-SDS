@@ -68,6 +68,33 @@ class RearmTest(unittest.TestCase):
         # 一度下回ってから超えたら、また打つ
         self.assertEqual(self._bc_seq(orch, bcs, [0.2, 0.8]), [False, True])
 
+    def test_main_reply_takes_priority_over_backchannels(self) -> None:
+        """返事を作っている間・ターンを取ってから読み上げ終えるまでは、相槌を打たない。"""
+        import time
+
+        orch, _, bcs = self._orch({
+            "maai_backchannel_enabled": True, "maai_backchannel_prob_threshold": 0.4,
+            "maai_backchannel_consecutive_frames": 1, "maai_backchannel_min_interval_sec": 0,
+        })
+        st = orch.state
+        # 先読みで返事を作っている間（ユーザーはまだ話している）
+        st.prefetch_active = True
+        self.assertEqual(self._bc_seq(orch, bcs, [0.2, 0.8]), [False, False])
+        st.prefetch_active = False
+        # ターンを取った直後（返事の音はまだ鳴っていない）
+        st.last_turn_wall_ts = time.time()
+        self.assertEqual(self._bc_seq(orch, bcs, [0.2, 0.8]), [False, False])
+        # 返事を作り終えて読み上げている間（文と文の合間を含む）
+        orch.on_llm_finished(ok=True, assistant_text="そうなんですね。どこのお店ですか？")
+        self.assertEqual(self._bc_seq(orch, bcs, [0.2, 0.8]), [False, False])
+        # 読み上げ終えたら、また打つ
+        orch.on_tts_done()
+        self.assertEqual(self._bc_seq(orch, bcs, [0.2, 0.8]), [False, True])
+        # 読み上げ終わりの知らせが来なくても、ターン取得から上限を過ぎたら止めたままにしない
+        st.last_turn_wall_ts = time.time() - 120.0
+        st.last_tts_done_wall_ts = None
+        self.assertEqual(self._bc_seq(orch, bcs, [0.2, 0.8]), [False, True])
+
 
 if __name__ == "__main__":
     unittest.main()

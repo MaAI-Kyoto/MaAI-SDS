@@ -63,6 +63,50 @@ class ChatViewTests(unittest.TestCase):
         fake._voice_dialog_streaming_assistant_full = "次の応答"
         self.assertEqual(MMDAgentController._voice_dialog_live_texts(fake), ("認識中の", "次の応答"))
 
+    def test_live_box_clears_when_reply_is_cut_or_dropped(self) -> None:
+        """途中で止めた返事・鳴らさずに捨てた先読みが「生成中」の欄に残らない。"""
+        from maai_sds.gui.orchestrator_events import OrchestratorEventMixin
+
+        emitted: list[dict] = []
+
+        class Fake(OrchestratorEventMixin):
+            _voice_dialog_active = True
+            _voice_dialog_starting = False
+            _voice_dialog_messages: list = []
+            _voice_dialog_pending_texts: list = []
+            _voice_dialog_current_partial = ""
+            voice_dialog_llm_chunk_signal = type("S", (), {"emit": staticmethod(emitted.append)})()
+            process_output_signal = type("S", (), {"emit": staticmethod(lambda *_a: None)})()
+            maai_plot_window = None
+
+            def _request_voice_dialog_history_refresh(self) -> None:
+                pass
+
+        def snap(fake: Fake, *, in_progress: bool, pending: str, said: str = "") -> None:
+            msgs = [{"role": "user", "content": "やあ"}] + ([{"role": "assistant", "content": said}] if said else [])
+            fake._orch_ev_history_snapshot(
+                {"history": {"messages": msgs, "llm_in_progress": in_progress, "pending_assistant_text": pending}},
+                "history_snapshot")
+
+        fake = Fake()
+        # 返事を書いている途中・作り終えて読み上げている間は消さない
+        snap(fake, in_progress=True, pending="")
+        fake._orch_ev_llm_chunk({"assistant_text": "東京の味噌ラーメン、"}, "llm_chunk")
+        snap(fake, in_progress=False, pending="")  # 先読みは llm_in_progress が立たない
+        fake._orch_ev_llm_done({"ok": True, "assistant_text": "東京の味噌ラーメン、いいですね。お店は？"}, "llm_done")
+        snap(fake, in_progress=False, pending="東京の味噌ラーメン、いいですね。お店は？", said="東京の味噌ラーメン、いいですね。")
+        self.assertEqual(emitted, [{"assistant_text": "東京の味噌ラーメン、"}])
+        # 途中で止めた（鳴らした分だけ履歴に入り、返事は終わった）ら空にする。1 回だけ送る
+        snap(fake, in_progress=False, pending="", said="東京の味噌ラーメン、いいですね。")
+        snap(fake, in_progress=False, pending="", said="東京の味噌ラーメン、いいですね。")
+        self.assertEqual(emitted[-1], {"assistant_text": ""})
+        self.assertEqual(len(emitted), 2)
+        # 先読みを鳴らさずに捨てた（LLM の取り消し）ときも空にする
+        fake._orch_ev_llm_chunk({"assistant_text": "濃厚なスープ"}, "llm_chunk")
+        fake._orch_ev_llm_done({"ok": False, "assistant_text": ""}, "llm_done")
+        snap(fake, in_progress=False, pending="")
+        self.assertEqual(emitted[-1], {"assistant_text": ""})
+
 
 if __name__ == "__main__":
     unittest.main()
