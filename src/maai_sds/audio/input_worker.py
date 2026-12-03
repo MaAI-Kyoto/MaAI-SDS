@@ -21,6 +21,7 @@ from ..ipc.jsonline import JsonLineEventClient
 from ..ipc.worker_runtime import connect_worker_client, finish_worker, parse_json_object, safe_emit, to_jsonable as _to_jsonable
 from .convert import f32_from_pcm16_array, f32_from_pcm16_bytes, pcm16_from_f32_full, pcm16_from_f32_unit
 from .realtime_gap import RealtimeGapFiller
+from .user_tts_feed import UserTtsFeed
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -67,7 +68,8 @@ def main() -> int:
     # WAV ローカル再生の出力先（名前の部分一致）。空なら従来どおり既定デバイス。
     # 既定（例: Bluetooth イヤホン）以外へ出したいとき用。
     wav_local_playback_device = str(config.get("wav_local_playback_device", "") or "").strip()
-    wav_want_speaker = bool(config.get("wav_local_playback", False)) and input_mode == "wav"
+    # tts モード（ユーザー役の TTS の声を流し込む）でも、その声をスピーカーから鳴らせる
+    wav_want_speaker = bool(config.get("wav_local_playback", False)) and input_mode in ("wav", "tts")
     wav_browser_monitor = bool(config.get("wav_browser_monitor", False)) and input_mode == "wav"
     wav_local_playback = wav_want_speaker and sd is not None
     if wav_browser_monitor:
@@ -131,7 +133,8 @@ def main() -> int:
                 local_play_buffer = np.concatenate([local_play_buffer, x])
 
     def _feed_monitors(audio_f32: np.ndarray) -> None:
-        if wav_local_playback:
+        # tts モードは台詞の声だけを自分で積む（無音のブロックまで積むと、出力との時計のずれで遅れがたまる）
+        if wav_local_playback and input_mode == "wav":
             _append_local_speaker(audio_f32)
         if wav_browser_monitor:
             _emit_wav_monitor(audio_f32)
@@ -245,6 +248,9 @@ def main() -> int:
         processing_enabled.set()
     wav_play_event = threading.Event()
     wav_rewind_request = threading.Event()
+    # tts モード：読み上げる台詞の受付と、読み上げた声を実時間のブロックへ並べるもの
+    user_tts_requests: "queue.Queue[dict]" = queue.Queue()
+    user_tts_feed = UserTtsFeed(block_size)
     user_sample_cursor = 0
     user_clock_base_ts: float | None = None
     user_lock = threading.Lock()
@@ -391,6 +397,21 @@ def main() -> int:
                             browser_audio_frames["n"] += 1
                     except Exception:
                         pass
+                    continue
+                if line.startswith("user_tts_say:"):
+                    try:
+                        req = json.loads(line[len("user_tts_say:") :])
+                    except Exception:
+                        req = None
+                    if isinstance(req, dict) and str(req.get("text", "")).strip():
+                        if input_mode == "tts":
+                            user_tts_requests.put(req)
+                        else:
+                            emit("user_tts_error", text=str(req.get("text", "")),
+                                 message=f"音声入力モードが tts ではありません（{input_mode}）")
+                    continue
+                if line == "user_tts_clear":
+                    user_tts_feed.clear()
                     continue
                 if line == "wav_play":
                     processing_enabled.set()
@@ -737,6 +758,92 @@ def main() -> int:
     noise_suppressor = make_noise_suppressor(
         str(config.get("noise_suppression", "off")), sample_rate, lambda m: emit("log", message=m),
     )
+    def _start_user_tts_mode() -> threading.Thread:
+        """tts モード：ユーザー役の TTS で台詞を読み上げ、マイクの代わりにユーザーの声として流す。
+
+        読み込みに時間のかかるエンジンもあるので、エンジンは別スレッドで読み込む（その間に来た台詞は待たせる）。
+        流す側は台詞が無い間も無音のブロックを実時間で出し続ける（マイクと同じく途切れない）。
+        """
+        spec = config.get("user_tts") if isinstance(config.get("user_tts"), dict) else {}
+        engine_name = str(spec.get("engine", "") or "").strip()
+        worker_cfg = dict(spec.get("worker_config") or {})
+        base_inputs = dict(spec.get("inputs") or {})
+        _start_local_speaker()
+
+        def _synth_loop() -> None:
+            engine = None
+            try:
+                from ..tts.worker import ENGINE_FACTORIES
+                from .convert import strip_leading_silence_pcm16be, swap_pcm16_endian
+
+                factory = ENGINE_FACTORIES.get(engine_name)
+                if factory is None:
+                    raise RuntimeError(f"ユーザー役に使えない TTS エンジンです：{engine_name or '（未設定）'}")
+                emit("log", message=f"[UserTTS] {engine_name} を読み込みます")
+                started = time.perf_counter()
+                engine = factory(worker_cfg)
+                engine.load()
+                emit("user_tts_loaded", engine=engine_name, load_sec=round(time.perf_counter() - started, 2))
+                emit("log", message=f"[UserTTS] {engine_name} を読み込みました（{time.perf_counter() - started:.1f} 秒）")
+            except Exception as ex:
+                emit("user_tts_error", text="", message=f"ユーザー役の TTS を読み込めません：{ex}")
+                return
+            seq = 0
+            while not stop_event.is_set():
+                try:
+                    req = user_tts_requests.get(timeout=0.2)
+                except queue.Empty:
+                    continue
+                text = str(req.get("text", "") or "").strip()
+                seq += 1
+                uid = str(req.get("id") or f"user-tts-{seq}")
+                try:
+                    inputs = dict(base_inputs)
+                    inputs["text"] = text
+                    if hasattr(engine, "synthesize_stream"):
+                        parts: list[bytes] = []
+                        engine.synthesize_stream(inputs, parts.append)
+                        audio_be = b"".join(parts)
+                    else:
+                        audio_be, _voice = engine.synthesize(inputs)
+                    audio_be = strip_leading_silence_pcm16be(audio_be)
+                    audio = f32_from_pcm16_bytes(swap_pcm16_endian(audio_be))
+                    if audio.size <= 0:
+                        raise RuntimeError("空の音声が返されました")
+                    user_tts_feed.add(uid, text, audio)
+                    emit("user_tts_queued", id=uid, text=text, duration_sec=round(audio.size / float(sample_rate), 3))
+                except Exception as ex:
+                    emit("user_tts_error", id=uid, text=text, message=str(ex))
+            close = getattr(engine, "close", None)
+            if callable(close):
+                try:
+                    close()
+                except Exception:
+                    pass
+
+        def _feed_loop() -> None:
+            period = block_size / float(sample_rate)
+            next_t = time.perf_counter()
+            while not stop_event.is_set():
+                block, notes = user_tts_feed.take_block()
+                for kind, uid, text in notes:
+                    emit(f"user_tts_{kind}", id=uid, text=text, wall_ts=time.time())
+                if notes or np.any(block):
+                    _append_local_speaker(block)
+                _emit_pcm_bytes(pcm16_from_f32_full(block).tobytes(), src_rate=sample_rate)
+                next_t += period
+                wait = next_t - time.perf_counter()
+                if wait > 0:
+                    time.sleep(wait)
+                elif wait < -0.2:
+                    next_t = time.perf_counter()  # 大きく遅れたら追いかけない（まとめて流さない）
+
+        threading.Thread(target=_synth_loop, daemon=True, name="audio-input-user-tts-synth").start()
+        thread = threading.Thread(target=_feed_loop, daemon=True, name="audio-input-user-tts")
+        thread.start()
+        emit("log", message=f"tts: ユーザー役の TTS（{engine_name or '未設定'}）の声を入力にします")
+        return thread
+
     stream = None
     feeder_thread: threading.Thread | None = None
     tcp_server_sock: socket.socket | None = None
@@ -945,6 +1052,8 @@ def main() -> int:
 
             feeder_thread = threading.Thread(target=_wav_loop, daemon=True, name="audio-input-wav")
             feeder_thread.start()
+        elif input_mode == "tts":
+            feeder_thread = _start_user_tts_mode()
         elif input_mode == "browser":
             emit("log", message="browser mic: Web UI からの 16kHz PCM を待ちます")
         elif input_mode == "tcp":

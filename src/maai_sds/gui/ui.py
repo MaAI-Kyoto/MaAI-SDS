@@ -1202,7 +1202,40 @@ def _build_initial_widgets(controller):
         "相対パスはリポジトリルート基準で解決される。"
     )
     controller.audio_input_mode_combo = QComboBox()
-    controller.audio_input_mode_combo.addItems(["mic", "wav", "tcp"])
+    controller.audio_input_mode_combo.addItems(["mic", "wav", "tcp", "tts"])
+    controller.audio_input_mode_combo.setToolTip(
+        "tts：マイクの代わりに、ユーザー役のTTSで読み上げた台詞をユーザーの声として流します（テスト用）。"
+    )
+    # 音声入力モード tts（ユーザー役の TTS）。台詞を打って送るか、台本で自動で言わせる
+    from ..dialog.settings import USER_TTS_ENGINES as _USER_TTS_ENGINES
+
+    controller.user_tts_engine_combo = QComboBox()
+    for _eng in _USER_TTS_ENGINES:
+        controller.user_tts_engine_combo.addItem(_eng, _eng)
+    controller.user_tts_engine_combo.setToolTip(
+        "ユーザー役の声を読み上げるTTSエンジンです。システムの声とは別に、音声入力の処理の中で読み込みます"
+        "（システムと同じエンジンでも、もう1つ読み込みます）。変えると音声入力を立ち上げ直します。"
+    )
+    controller.user_tts_voice_edit = QLineEdit("")
+    controller.user_tts_voice_edit.setPlaceholderText("空欄＝そのエンジンでシステムに使っている話者")
+    controller.user_tts_voice_edit.setToolTip(
+        "ユーザー役の話者です（VOICEVOX Core ならスタイルID、ほかのエンジンはそのエンジンの声の指定）。"
+        "システムと聞き分けられるよう、別の話者にするのがおすすめです。"
+    )
+    controller.user_tts_local_playback_check = QCheckBox("ユーザー役の声をスピーカーからも鳴らす")
+    controller.user_tts_local_playback_check.setChecked(True)
+    controller.user_tts_script_path_edit = QLineEdit("")
+    controller.user_tts_script_path_edit.setPlaceholderText("台本（.txt）。1行に「きっかけ  待つ秒  台詞」")
+    controller.user_tts_script_path_edit.setToolTip(
+        "1行に1台詞を「きっかけ  待つ秒  台詞」の順に空白で区切って書きます（#から後ろは読み飛ばし）。\n"
+        "きっかけ：開始／システム開始／システム終了／前の台詞の後\n"
+        "例：システム開始  1.0  あっそれよりも、おすすめの店ある？\n"
+        "上から順に、前の台詞を言わせたあとに来たきっかけから、待つ秒だけ待って言わせます。"
+    )
+    controller.user_tts_text_edit = QLineEdit("")
+    controller.user_tts_text_edit.setPlaceholderText("言わせる台詞（Enterで送る）")
+    controller.user_tts_status_label = QLabel("—")
+    controller.user_tts_status_label.setWordWrap(True)
     controller.audio_input_mic_device_combo = QComboBox()
     controller.audio_input_mic_device_combo.addItem("default", -1)
     controller.audio_input_wav_path_edit = QLineEdit("")
@@ -1812,6 +1845,10 @@ def build_ui(controller) -> None:
     controller.asr_nemotron_device_combo.currentTextChanged.connect(lambda _text: controller._save_app_config())
     controller.asr_nemotron_python_edit.editingFinished.connect(controller._save_app_config)
     controller.audio_input_mode_combo.currentTextChanged.connect(lambda _text: controller._save_app_config())
+    controller.user_tts_engine_combo.currentIndexChanged.connect(lambda _i: controller._save_app_config())
+    controller.user_tts_voice_edit.editingFinished.connect(controller._save_app_config)
+    controller.user_tts_local_playback_check.stateChanged.connect(lambda _state: controller._save_app_config())
+    controller.user_tts_script_path_edit.editingFinished.connect(controller._save_app_config)
     controller.audio_input_mic_device_combo.currentTextChanged.connect(lambda _text: controller._save_app_config())
     controller.audio_input_wav_path_edit.editingFinished.connect(controller._save_app_config)
     controller.audio_input_wav_start_sec_edit.editingFinished.connect(controller._save_app_config)
@@ -2864,10 +2901,47 @@ def build_ui(controller) -> None:
     audio_input_tcp_page = QWidget()
     audio_input_tcp_page.setLayout(audio_input_tcp_form)
 
+    audio_input_tts_form = QFormLayout()
+    audio_input_tts_form.addRow(QLabel("ユーザー役のTTS"), controller.user_tts_engine_combo)
+    audio_input_tts_form.addRow(QLabel("ユーザー役の話者"), controller.user_tts_voice_edit)
+    audio_input_tts_form.addRow(QLabel("モニター"), controller.user_tts_local_playback_check)
+    user_tts_send_btn = QPushButton("送る")
+    user_tts_send_btn.clicked.connect(controller._user_tts_send_from_edit)
+    controller.user_tts_text_edit.returnPressed.connect(controller._user_tts_send_from_edit)
+    user_tts_say_row = QHBoxLayout()
+    user_tts_say_row.addWidget(controller.user_tts_text_edit, 1)
+    user_tts_say_row.addWidget(user_tts_send_btn)
+    user_tts_say_widget = QWidget()
+    user_tts_say_widget.setLayout(user_tts_say_row)
+    audio_input_tts_form.addRow(QLabel("台詞"), user_tts_say_widget)
+    user_tts_script_browse_btn = QPushButton("参照…")
+    user_tts_script_browse_btn.clicked.connect(controller._browse_user_tts_script)
+    user_tts_script_row = QHBoxLayout()
+    user_tts_script_row.addWidget(controller.user_tts_script_path_edit, 1)
+    user_tts_script_row.addWidget(user_tts_script_browse_btn)
+    user_tts_script_widget = QWidget()
+    user_tts_script_widget.setLayout(user_tts_script_row)
+    audio_input_tts_form.addRow(QLabel("台本"), user_tts_script_widget)
+    user_tts_script_start_btn = QPushButton("台本を開始")
+    user_tts_script_stop_btn = QPushButton("台本を停止")
+    user_tts_script_start_btn.clicked.connect(controller._user_tts_start_script)
+    user_tts_script_stop_btn.clicked.connect(controller._user_tts_stop_script)
+    user_tts_script_buttons = QHBoxLayout()
+    user_tts_script_buttons.addWidget(user_tts_script_start_btn)
+    user_tts_script_buttons.addWidget(user_tts_script_stop_btn)
+    user_tts_script_buttons.addStretch(1)
+    user_tts_script_buttons_widget = QWidget()
+    user_tts_script_buttons_widget.setLayout(user_tts_script_buttons)
+    audio_input_tts_form.addRow(QLabel("操作"), user_tts_script_buttons_widget)
+    audio_input_tts_form.addRow(QLabel("状態"), controller.user_tts_status_label)
+    audio_input_tts_page = QWidget()
+    audio_input_tts_page.setLayout(audio_input_tts_form)
+
     audio_input_mode_stack = QStackedWidget()
     audio_input_mode_stack.addWidget(audio_input_mic_page)  # mic
     audio_input_mode_stack.addWidget(audio_input_wav_page)  # wav
     audio_input_mode_stack.addWidget(audio_input_tcp_page)  # tcp
+    audio_input_mode_stack.addWidget(audio_input_tts_page)  # tts
 
     def _sync_audio_input_aec_ref_combo() -> None:
         combo = getattr(controller, "audio_input_wav_aec_ref_combo", None)
@@ -2894,7 +2968,7 @@ def build_ui(controller) -> None:
 
     def _sync_audio_input_mode_ui() -> None:
         mode = controller.audio_input_mode_combo.currentText().strip().lower()
-        idx = 0 if mode == "mic" else (1 if mode == "wav" else 2)
+        idx = {"mic": 0, "wav": 1, "tcp": 2, "tts": 3}.get(mode, 0)
         audio_input_mode_stack.setCurrentIndex(idx)
         _sync_audio_input_aec_ref_combo()
         controller._sync_audio_input_wav_transport_button()

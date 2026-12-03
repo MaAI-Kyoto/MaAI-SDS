@@ -291,6 +291,8 @@ class AppConfigIOMixin:
             )
             self._apply_app_config_field(cfg, "voice_dialog_interrupt_condition")
             self._apply_app_config_field(cfg, "voice_dialog_interrupt_p_bins_threshold")
+            for _key in ("user_tts_engine", "user_tts_voice", "user_tts_local_playback", "user_tts_script_path"):
+                self._apply_app_config_field(cfg, _key)
             self._apply_app_config_field(cfg, "voice_dialog_opening_utterance")
             if hasattr(self, "voice_dialog_scheduled_exit_sec_edit"):
                 self.voice_dialog_scheduled_exit_sec_edit.setText(

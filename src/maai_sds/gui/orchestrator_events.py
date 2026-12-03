@@ -418,6 +418,9 @@ class OrchestratorEventMixin:
         self._update_maai_plot_bc_trigger(payload)
         return
 
+    def _orch_ev_user_tts(self, payload: dict, event_type: str) -> None:
+        return
+
     def _orch_ev_request_interrupt(self, payload: dict, event_type: str) -> None:
         if not self._is_dialog_orchestrator_runtime_active():
             if self._voice_dialog_interrupt_system_speech():
@@ -569,6 +572,12 @@ ORCH_EVENT_HANDLERS_EARLY: dict[str, str] = {
     "nod_trigger_visual": "_orch_ev_nod_trigger_visual",
     "bc_trigger_visual": "_orch_ev_bc_trigger_visual",
     "request_interrupt": "_orch_ev_request_interrupt",
+    # ユーザー役の TTS の知らせ。台本と画面は controller の _user_tts_on_orchestrator_event で扱う
+    "user_tts_loaded": "_orch_ev_user_tts",
+    "user_tts_queued": "_orch_ev_user_tts",
+    "user_tts_started": "_orch_ev_user_tts",
+    "user_tts_finished": "_orch_ev_user_tts",
+    "user_tts_error": "_orch_ev_user_tts",
 }
 
 # _src 判定より後に評価される event_type（元の 29〜39 番目）

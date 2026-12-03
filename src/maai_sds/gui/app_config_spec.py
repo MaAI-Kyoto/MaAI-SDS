@@ -47,6 +47,11 @@ APP_CONFIG_FIELDS: tuple[tuple[str, str, str, bool, object, object, str, object]
     ('avatar_browser_web_dir', 'avatar_browser_web_dir_edit', 'text', False, None, '', 'setText', None),
     ('voice_dialog_interrupt_condition', 'voice_dialog_interrupt_condition_combo', 'combo', False, None, 'p_now', 'setCurrentIndex', None),
     ('voice_dialog_interrupt_p_bins_threshold', 'voice_dialog_interrupt_pbins_threshold_edit', 'text', False, None, '0.5', 'setText', None),
+    # 音声入力モード tts（ユーザー役の TTS）
+    ('user_tts_engine', 'user_tts_engine_combo', 'combo', False, None, 'VOICEVOX-Core', 'setCurrentIndex', None),
+    ('user_tts_voice', 'user_tts_voice_edit', 'text', False, None, '', 'setText', None),
+    ('user_tts_local_playback', 'user_tts_local_playback_check', 'bool', False, None, True, 'setChecked', None),
+    ('user_tts_script_path', 'user_tts_script_path_edit', 'text', False, None, '', 'setText', None),
     ('asr_speechcpp_device', 'asr_speechcpp_device_combo', 'combo', False, None, 'gpu', 'setCurrentIndex', None),
     ('asr_speechcpp_threads', 'asr_speechcpp_threads_edit', 'text', False, None, '0', 'setText', None),
     ('asr_speechcpp_language', 'asr_speechcpp_language_edit', 'text', False, None, '', 'setText', None),

@@ -806,6 +806,40 @@ def asr_worker_ready_timeout_sec(config: dict[str, object]) -> float:
     return 90.0
 
 
+# ユーザー役の TTS（音声入力モード tts）に選べるエンジン。TTS ワーカーと同じく音声入力のプロセスの中で
+# 読み込めるもの（tts/worker.py の ENGINE_FACTORIES と揃える。別アプリの VOICEVOX とテンプレートは除く）。
+USER_TTS_ENGINES: tuple[str, ...] = (
+    "VOICEVOX-Core",
+    "AivisSpeech",
+    "Kokoro-RealtimeTTS",
+    "Supertonic-3",
+    "Irodori-v4",
+    "Tsukasa",
+    "Qwen3-TTS-CPP",
+    "LFM2.5-Audio",
+    "Cartesia-Realtime",
+)
+
+
+def build_user_tts_spec(cfg: dict) -> dict[str, object]:
+    """ユーザー役の TTS のエンジン・ワーカー設定・合成の入力。話者を指定すればシステムの声の設定より優先する。"""
+    engine = normalize_tts_engine(cfg_str(cfg, "user_tts_engine", "VOICEVOX-Core") or "VOICEVOX-Core")
+    try:
+        worker_config = dict(build_tts_worker_config(cfg, engine))
+    except Exception:
+        worker_config = {}
+    try:
+        inputs = dict(build_tts_inputs(cfg, engine=engine, utterance=""))
+    except Exception:
+        inputs = {}
+    voice = cfg_str(cfg, "user_tts_voice", "").strip()
+    if voice:
+        inputs["voice"] = voice
+        if "voice" in worker_config:
+            worker_config["voice"] = voice
+    return {"engine": engine, "worker_config": worker_config, "inputs": inputs}
+
+
 def build_audio_input_worker_config(
     cfg: dict, *, force_browser_mic: bool = False,
 ) -> dict[str, object]:
@@ -862,6 +896,16 @@ def build_audio_input_worker_config(
         out["wav_channel_index"] = max(0, min(1, cfg_int(cfg, "audio_input_wav_channel_index", 0)))
         out["wav_start_sec"] = cfg_str(cfg, "audio_input_wav_start_sec", "0") or "0"
         out["wav_end_sec"] = cfg_str(cfg, "audio_input_wav_end_sec", "")
+    elif mode == "tts":
+        # ユーザー役の TTS の声をユーザーの声として流す（テスト用）。スピーカーから鳴らすのは Qt 版だけ
+        out["user_tts"] = build_user_tts_spec(cfg)
+        # 合成した声はきれいで、マイクも使わない。マイク用の雑音抑制・エコー除去・入力ゲインはかけない
+        out["noise_suppression"] = "off"
+        out["enable_aec"] = False
+        out["wav_enable_aec"] = False
+        out["input_gain"] = 1.0
+        out["wav_local_playback"] = cfg_bool(cfg, "user_tts_local_playback", True) and not force_browser_mic
+        out["wav_local_playback_device"] = cfg_str(cfg, "audio_input_wav_local_playback_device", "").strip()
     else:
         host = cfg_str(cfg, "audio_input_tcp_host", "127.0.0.1") or "127.0.0.1"
         port = cfg_int(cfg, "audio_input_tcp_port", 15600)

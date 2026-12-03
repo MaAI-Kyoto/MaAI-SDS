@@ -52,6 +52,10 @@ _KEEP_TYPES = {
     "maai_result",
     "maai_nod_result",
     "maai_bc_result",
+    # 音声入力モード tts：ユーザー役の TTS で言わせた台詞（言い始め・言い終わり）
+    "user_tts_started",
+    "user_tts_finished",
+    "user_tts_error",
 }
 # MaAI の結果（フレームごと）から残す値。頷きの予測（nod_range・nod_speed・nod_count_probs・nod_swing_up_prob
 # など）は名前が nod_ で始まるので、それも全部残す。

@@ -409,6 +409,12 @@ def main() -> int:
         "wav_monitor_audio": _passthrough_emit,
         "processing_started": _passthrough_emit,
         "processing_stopped": _passthrough_emit,
+        # 音声入力モード tts（ユーザー役の TTS）の知らせ。画面（台本の進行）と対話の記録へ
+        "user_tts_loaded": _passthrough_emit,
+        "user_tts_queued": _passthrough_emit,
+        "user_tts_started": _passthrough_emit,
+        "user_tts_finished": _passthrough_emit,
+        "user_tts_error": _passthrough_emit,
     }
 
     def _handle_event(payload: dict[str, object]) -> None:

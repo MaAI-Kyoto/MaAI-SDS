@@ -56,6 +56,7 @@ from .obs_mixin import ObsRemoteMixin
 from .module_status_mixin import ModuleStatusPanelMixin
 from .qwen_asr_mixin import QwenAsrServerMixin
 from .browse_mixin import FileBrowseMixin
+from .user_tts_mixin import UserTtsMixin
 from .orchestrator_events import (
     ORCH_EVENT_HANDLERS_EARLY,
     ORCH_EVENT_HANDLERS_LATE,
@@ -117,6 +118,7 @@ class MMDAgentController(
     ObsRemoteMixin,
     QwenAsrServerMixin,
     FileBrowseMixin,
+    UserTtsMixin,
     OrchestratorEventMixin,
     AppConfigIOMixin,
     QWidget,
@@ -3043,6 +3045,11 @@ class MMDAgentController(
                 self._timeline.record(payload)
             except Exception:  # noqa: BLE001 - 記録の失敗で対話を止めない
                 pass
+        # ユーザー役の TTS（音声入力モード tts）：台本のきっかけと画面の知らせ
+        try:
+            self._user_tts_on_orchestrator_event(payload)
+        except Exception:  # noqa: BLE001 - 台本の失敗で対話を止めない
+            pass
 
         handler = ORCH_EVENT_HANDLERS_EARLY.get(event_type)
         if handler is not None:
@@ -3831,6 +3838,7 @@ class MMDAgentController(
     def _stop_voice_dialog(self) -> None:
         if not self._voice_dialog_active and not self._voice_dialog_starting:
             return
+        self._user_tts_stop_script()  # 対話を止めたら台本も止める
         try:
             self._send_dialog_orchestrator_command({
                 "type": "stop_voice_dialog",

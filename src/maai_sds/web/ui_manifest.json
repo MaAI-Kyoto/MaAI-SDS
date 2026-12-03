@@ -6680,12 +6680,13 @@
                   "attr": "audio_input_mode_combo",
                   "config_key": "audio_input_mode",
                   "scope": "app",
-                  "tooltip": null,
+                  "tooltip": "tts：マイクの代わりに、ユーザー役のTTSで読み上げた台詞をユーザーの声として流します（テスト用）。",
                   "kind": "combo",
                   "items": [
                     "mic",
                     "wav",
-                    "tcp"
+                    "tcp",
+                    "tts"
                   ],
                   "value": "mic"
                 }
@@ -7001,6 +7002,157 @@
                     "decimals": false,
                     "note": null
                   }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "__stack__3",
+          "stack_index": 3,
+          "rows": [
+            {
+              "label": "ユーザー役のTTS",
+              "widgets": [
+                {
+                  "attr": "user_tts_engine_combo",
+                  "config_key": "user_tts_engine",
+                  "scope": "app",
+                  "tooltip": "ユーザー役の声を読み上げるTTSエンジンです。システムの声とは別に、音声入力の処理の中で読み込みます（システムと同じエンジンでも、もう1つ読み込みます）。変えると音声入力を立ち上げ直します。",
+                  "kind": "combo",
+                  "items": [
+                    {
+                      "value": "VOICEVOX-Core",
+                      "label": "VOICEVOX-Core"
+                    },
+                    {
+                      "value": "AivisSpeech",
+                      "label": "AivisSpeech"
+                    },
+                    {
+                      "value": "Kokoro-RealtimeTTS",
+                      "label": "Kokoro-RealtimeTTS"
+                    },
+                    {
+                      "value": "Supertonic-3",
+                      "label": "Supertonic-3"
+                    },
+                    {
+                      "value": "Irodori-v4",
+                      "label": "Irodori-v4"
+                    },
+                    {
+                      "value": "Tsukasa",
+                      "label": "Tsukasa"
+                    },
+                    {
+                      "value": "Qwen3-TTS-CPP",
+                      "label": "Qwen3-TTS-CPP"
+                    },
+                    {
+                      "value": "LFM2.5-Audio",
+                      "label": "LFM2.5-Audio"
+                    },
+                    {
+                      "value": "Cartesia-Realtime",
+                      "label": "Cartesia-Realtime"
+                    }
+                  ],
+                  "value": "VOICEVOX-Core"
+                }
+              ]
+            },
+            {
+              "label": "ユーザー役の話者",
+              "widgets": [
+                {
+                  "attr": "user_tts_voice_edit",
+                  "config_key": "user_tts_voice",
+                  "scope": "app",
+                  "tooltip": "ユーザー役の話者です（VOICEVOX Core ならスタイルID、ほかのエンジンはそのエンジンの声の指定）。システムと聞き分けられるよう、別の話者にするのがおすすめです。",
+                  "kind": "line",
+                  "value": "",
+                  "password": false
+                }
+              ]
+            },
+            {
+              "label": "モニター",
+              "widgets": [
+                {
+                  "attr": "user_tts_local_playback_check",
+                  "config_key": "user_tts_local_playback",
+                  "scope": "app",
+                  "tooltip": null,
+                  "kind": "check",
+                  "value": true,
+                  "text": "ユーザー役の声をスピーカーからも鳴らす"
+                }
+              ]
+            },
+            {
+              "label": "台詞",
+              "widgets": [
+                {
+                  "attr": "user_tts_text_edit",
+                  "config_key": null,
+                  "scope": "app",
+                  "tooltip": null,
+                  "kind": "line",
+                  "value": "",
+                  "password": false
+                },
+                {
+                  "attr": null,
+                  "config_key": null,
+                  "scope": "app",
+                  "tooltip": null,
+                  "kind": "button",
+                  "text": "送る"
+                }
+              ]
+            },
+            {
+              "label": "台本",
+              "widgets": [
+                {
+                  "attr": "user_tts_script_path_edit",
+                  "config_key": "user_tts_script_path",
+                  "scope": "app",
+                  "tooltip": "1行に1台詞を「きっかけ  待つ秒  台詞」の順に空白で区切って書きます（#から後ろは読み飛ばし）。\nきっかけ：開始／システム開始／システム終了／前の台詞の後\n例：システム開始  1.0  あっそれよりも、おすすめの店ある？\n上から順に、前の台詞を言わせたあとに来たきっかけから、待つ秒だけ待って言わせます。",
+                  "kind": "line",
+                  "value": "",
+                  "password": false
+                },
+                {
+                  "attr": "user_tts_script_path_browse_btn",
+                  "config_key": null,
+                  "scope": "app",
+                  "tooltip": null,
+                  "kind": "button",
+                  "text": "参照…",
+                  "browse_target": "user_tts_script_path_edit"
+                }
+              ]
+            },
+            {
+              "label": "操作",
+              "widgets": [
+                {
+                  "attr": null,
+                  "config_key": null,
+                  "scope": "app",
+                  "tooltip": null,
+                  "kind": "button",
+                  "text": "台本を開始"
+                },
+                {
+                  "attr": null,
+                  "config_key": null,
+                  "scope": "app",
+                  "tooltip": null,
+                  "kind": "button",
+                  "text": "台本を停止"
                 }
               ]
             }
