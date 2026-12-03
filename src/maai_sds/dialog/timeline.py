@@ -259,6 +259,25 @@ def video_start_of(events: list[dict[str, Any]]) -> tuple[float, str]:
     return float(events[0]["t"]), "記録の最初（OBS の録画の時刻が記録に無い）"
 
 
+def recording_end(events: list[dict[str, Any]], start: float) -> float:
+    """start に始めた録画の終わり：その録画を止めた時刻か、次の録画を始めた時刻。どちらも無ければ記録の最後まで。
+
+    OBS のファイル名の時刻は秒で切り捨てなので、start のすぐ後（2 秒以内）の録画開始は同じ録画とみなす。
+    """
+    for e in events:
+        t = float(e["t"])
+        if e.get("type") == "obs_record_stopped" and t > start:
+            return t
+        if e.get("type") == "obs_record_started" and t > start + 2.0:
+            return t
+    return math.inf
+
+
+def recordings(events: list[dict[str, Any]]) -> list[float]:
+    """記録にある録画の開始時刻（OBS をアプリから操作したとき）。"""
+    return [float(e["t"]) for e in events if e.get("type") == "obs_record_started"]
+
+
 def _fmt_clock(sec: float) -> str:
     sec = max(0.0, sec)
     m, s = divmod(sec, 60.0)
@@ -453,6 +472,13 @@ def export(path: Path, *, video_start: float | None = None, offset: float = 0.0,
         base, base_note = video_start_of(events)
     else:
         base, base_note = video_start, "指定した録画の開始時刻"
+    # 1 つの記録に録画がいくつも入っていることがあるので、この録画の間のことだけを書き出す
+    # （前の録画の会話が 00:00 に並んだり、応答の間の中央値に混ざったりしないように）
+    if video_start is not None or recordings(events):
+        end = recording_end(events, base)
+        events = [e for e in events if base <= float(e["t"]) <= end]
+        if not events:
+            raise ValueError(f"録画の間（{datetime.fromtimestamp(base).isoformat(timespec='seconds')} から）の記録がありません：{path}")
     base -= offset
     out_dir = Path(out_dir) if out_dir else Path(path).parent
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -551,11 +577,16 @@ def export(path: Path, *, video_start: float | None = None, offset: float = 0.0,
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="対話の時系列の記録から、会話ログ・字幕・マーカーを作る（動画編集用）")
     parser.add_argument("timeline", help="logs/timeline/timeline_*.jsonl")
-    parser.add_argument("--video-start", default="", help="録画の開始時刻（ISO か OBS のファイル名）。省略すると記録の OBS の時刻")
+    parser.add_argument("--video-start", default="", help="録画の開始時刻（ISO か OBS のファイル名）。その録画の間だけを書き出す。省略すると記録の最初の録画")
     parser.add_argument("--offset", type=float, default=0.0, help="字幕を遅らせる秒（録画より字幕が早いときに正の値）")
     parser.add_argument("--out", default="", help="書き出し先のフォルダー（省略すると記録と同じ場所）")
     args = parser.parse_args(argv)
     video_start = parse_video_start(args.video_start) if args.video_start else None
+    starts = recordings(load(Path(args.timeline)))
+    if video_start is None and len(starts) > 1:
+        print(f"この記録には録画が {len(starts)} 本あります。最初の録画の分だけを書き出します。ほかの録画は --video-start で選んでください：")
+        for t in starts:
+            print(f"  --video-start \"{datetime.fromtimestamp(t).strftime('%Y-%m-%d %H-%M-%S')}\"")
     outputs = export(Path(args.timeline), video_start=video_start, offset=args.offset, out_dir=Path(args.out) if args.out else None)
     for name, p in outputs.items():
         print(f"{name}: {p}")

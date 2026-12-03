@@ -250,6 +250,42 @@ class ExportTest(unittest.TestCase):
             md = out["conversation"].read_text(encoding="utf-8")
             self.assertIn("| 00:03.70 | システム | こんにちは。 |", md)  # 1.2 + 2.0 + 0.5
 
+    def test_only_the_chosen_recording_is_exported(self) -> None:
+        """1 つの記録に録画が 2 本あるとき、選んだ録画の間だけを書き出す（前の録画の会話・録画名・中央値が混ざらない）。"""
+        first, second = 1_800_000_000.0, 1_800_000_100.0
+        ev = [
+            {"type": "obs_record_started", "t": first},
+            {"type": "speech_segment", "channel": "user", "t": first + 2.5, "start": first + 1.0, "end": first + 2.0},
+            {"type": "asr_result", "t": first + 2.2, "text": "前の録画", "segment_start_ts": first + 1.0, "segment_end_ts": first + 2.0},
+            {"type": "turn", "t": first + 2.5, "probability": 0.7},
+            {"type": "llm_done", "t": first + 3.0, "assistant_text": "前の返事。"},
+            {"type": "speech_segment", "channel": "system", "t": first + 5.0, "start": first + 4.0, "end": first + 4.8},
+            {"type": "obs_record_stopped", "t": first + 10.0, "output_path": "C:/rec/2026-12-02 10-00-00.mp4"},
+            {"type": "obs_record_started", "t": second + 0.4},
+            {"type": "speech_segment", "channel": "user", "t": second + 2.5, "start": second + 1.0, "end": second + 2.0},
+            {"type": "asr_result", "t": second + 2.2, "text": "後の録画", "segment_start_ts": second + 1.0, "segment_end_ts": second + 2.0},
+            {"type": "turn", "t": second + 2.3, "probability": 0.8},
+            {"type": "llm_done", "t": second + 2.6, "assistant_text": "後の返事。"},
+            {"type": "speech_segment", "channel": "system", "t": second + 4.0, "start": second + 2.5, "end": second + 3.5},
+            {"type": "obs_record_stopped", "t": second + 10.0, "output_path": "C:/rec/2026-12-02 10-01-40.mp4"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "timeline_x.jsonl"
+            path.write_text("\n".join(json.dumps(e, ensure_ascii=False) for e in ev) + "\n", encoding="utf-8")
+            self.assertEqual(tl.recordings(tl.load(path)), [first, second + 0.4])
+            # OBS のファイル名は秒で切り捨て（second）。録画開始の記録（second + 0.4）と同じ録画とみなす
+            md = tl.export(path, video_start=second)["conversation"].read_text(encoding="utf-8")
+            self.assertIn("後の録画", md)
+            self.assertNotIn("前の録画", md)
+            self.assertNotIn("前の返事", md)
+            self.assertIn("C:/rec/2026-12-02 10-01-40.mp4", md)
+            self.assertIn("中央値 0.50 秒（1 回。", md)
+            # 省略すると最初の録画だけ
+            md = tl.export(path)["conversation"].read_text(encoding="utf-8")
+            self.assertIn("前の録画", md)
+            self.assertNotIn("後の録画", md)
+            self.assertIn("C:/rec/2026-12-02 10-00-00.mp4", md)
+
 
 if __name__ == "__main__":
     unittest.main()
