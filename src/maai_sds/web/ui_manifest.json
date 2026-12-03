@@ -5182,6 +5182,20 @@
               "label": "",
               "widgets": [
                 {
+                  "attr": "maai_plot_visibility_p_bins_user_check",
+                  "config_key": "maai_plot_show_p_bins_user",
+                  "scope": "app",
+                  "tooltip": null,
+                  "kind": "check",
+                  "value": false,
+                  "text": "ユーザーのp_bins（割り込み）"
+                }
+              ]
+            },
+            {
+              "label": "",
+              "widgets": [
+                {
                   "attr": "maai_plot_visibility_vad_check",
                   "config_key": "maai_plot_show_vad",
                   "scope": "app",

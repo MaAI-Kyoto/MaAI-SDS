@@ -73,6 +73,7 @@ const ROWS = [
   { id: 'p_now', label: 'p_now（緑：ターン取得／赤：割り込み）', kind: 'prob', ymin: 0, ymax: 1, invert: true, col: 'left' },
   { id: 'p_future', label: '出力p_future（長期ターン予測）', kind: 'prob', ymin: 0, ymax: 1, invert: true, col: 'left' },
   { id: 'p_bins', label: 'p_bins（現在時刻の区間別確率）', kind: 'bins', ymin: 0, ymax: 2, col: 'left', hiddenByDefault: true },
+  { id: 'p_bins_user', label: 'ユーザーのp_bins（黄：0.6〜2秒先／灰：0〜0.6秒／赤：割り込みしきい値）', kind: 'line', ymin: 0, ymax: 1, color: '#f5bd00', fill: true, col: 'left', hiddenByDefault: true },
   { id: 'vad', label: '音声活動検出（VAD）', kind: 'vad', ymin: -1, ymax: 1, col: 'left' },
   { id: 'silero_vad_score', label: 'Silero VAD（緑：開始／青：終了／赤：割り込み）', kind: 'line', ymin: 0, ymax: 1, color: '#ec7063', fill: true, col: 'left', hiddenByDefault: true },
   { id: 'p_bc', label: 'p_bc', kind: 'line', ymin: 0, ymax: 1, color: '#50c878', fill: true, col: 'right' },
@@ -95,6 +96,7 @@ export function createMaaiPlot(root, options = {}) {
   }
   series.x1 = [];
   series.x2 = [];
+  series.p_bins_user_now = [];
   const asrSegs = [];
   // Qt の _open_stream_segments と同じ: ストリーミング途中結果は (slot, engine) ごとに 1 本を更新する。
   const openAsrStreams = new Map();
@@ -111,6 +113,7 @@ export function createMaaiPlot(root, options = {}) {
   let thresholds = {
     interruptVad: 0.7,
     interruptPnow: 0.5,
+    interruptPbins: 0.5,
     turnPnow: 0.5,
     vadOn: 0.1,
     vadOff: 0.2,
@@ -528,8 +531,10 @@ export function createMaaiPlot(root, options = {}) {
             drawRegions(ctx, nodRegions, now, plot, '#ffdc502c', 'NOD');
           }
           if (row.id === 'p_bc') drawRegions(ctx, bcRegions, now, plot, '#ffdc502c', 'BC');
+          if (row.id === 'p_bins_user') drawLine(ctx, series.p_bins_user_now, now, plot, 0, 1, '#aaaaaa', false);
           drawLine(ctx, series[row.id], now, plot, row.ymin ?? 0, row.ymax ?? 1, row.color || '#c9d6ea', row.fill);
         });
+        if (row.id === 'p_bins_user') drawThresh(ctx, yOf(thresholds.interruptPbins, 0, 1, plot), plot, '#e65a5a');
         if (['p_bc', 'p_nod', 'nod_swing_up'].includes(row.id)) {
           const threshold = row.id === 'p_bc' ? thresholds.pBc
             : row.id === 'nod_swing_up' ? thresholds.nodSwing : 0.5;
@@ -580,6 +585,10 @@ export function createMaaiPlot(root, options = {}) {
     if ('p_future' in result) set('p_future', result.p_future, (v) => 1 - Math.max(0, Math.min(1, v)));
     if ('silero_vad_score' in result) set('silero_vad_score', result.silero_vad_score, (v) => Math.max(0, v));
     if ('p_bc' in result) set('p_bc', result.p_bc, (v) => Math.max(0, Math.min(1, v)));
+    // ユーザー（話者 0）の p_bins（[ユーザー, システム]）。firstFloat は配列の最後（システム）を取るので先頭を渡す
+    const userBin = (raw) => (Array.isArray(raw) ? raw[0] : raw);
+    if ('p_bins_future' in result) set('p_bins_user', userBin(result.p_bins_future), (v) => Math.max(0, Math.min(1, v)));
+    if ('p_bins_now' in result) set('p_bins_user_now', userBin(result.p_bins_now), (v) => Math.max(0, Math.min(1, v)));
     if ('p_bc_threshold' in result) {
       thresholds.pBc = Math.max(0, Math.min(1, firstFloat(result.p_bc_threshold, thresholds.pBc)));
     }
@@ -797,6 +806,7 @@ export function createMaaiPlot(root, options = {}) {
     thresholds = {
       interruptVad: n('voice_dialog_interrupt_vad_threshold', 0.7),
       interruptPnow: n('voice_dialog_interrupt_p_now_threshold', 0.5),
+      interruptPbins: n('voice_dialog_interrupt_p_bins_threshold', 0.5),
       turnPnow: n('asr_maai_turn_threshold', 0.5),
       vadOn: n('asr_vad_on_threshold', 0.1),
       vadOff: n('asr_vad_off_threshold', 0.2),

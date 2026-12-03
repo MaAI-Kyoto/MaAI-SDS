@@ -63,6 +63,27 @@ class PlotColumnsTest(unittest.TestCase):
         self.assertGreater(win.height(), win.width(), "1 列に戻ったら縦長")
         win.close()
 
+    def test_user_p_bins_panel_plots_the_users_values(self) -> None:
+        """ユーザーのp_bins の欄は [ユーザー, システム] の先頭（ユーザー）を描く。しきい値の線も動く。"""
+        from maai_sds.maai.plot_window import MaaiPlotWindow, maai_plot_default_visible
+
+        self.assertFalse(maai_plot_default_visible("p_bins_user"))
+        win = MaaiPlotWindow(frame_rate=12.5, sample_rate=16000)
+        win.init_full_layout()
+        win.configure_maai_plot_panel_visibility({"p_bins_user": True})
+        for i in range(5):
+            win.ingest_result({"source_ts_end": 100.0 + 0.08 * i, "p_now": [0.4, 0.6],
+                               "p_bins_now": [0.9, 0.2], "p_bins_future": [0.7, 0.1]})
+        win.flush_maai_draw(now_ts=100.4)
+        _x, y_future = win.curves["p_bins_user"]["future"].getData()
+        _x, y_now = win.curves["p_bins_user"]["now"].getData()
+        self.assertAlmostEqual(float(y_future[-1]), 0.7)
+        self.assertAlmostEqual(float(y_now[-1]), 0.9)
+        win.set_thresholds(interrupt_vad_threshold=0.7, interrupt_p_now_threshold=0.45,
+                           turn_p_now_threshold=0.55, interrupt_p_bins_threshold=0.35)
+        self.assertAlmostEqual(win._threshold_lines["interrupt_p_bins"].value(), 0.35)
+        win.close()
+
     def test_web_uses_the_same_threshold(self) -> None:
         js = (_REPO / "web/app/plot.js").read_text(encoding="utf-8")
         self.assertRegex(js, r"const twoColumns = visibleCount > 9;")

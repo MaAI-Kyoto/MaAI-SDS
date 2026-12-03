@@ -28,6 +28,7 @@ MAAI_PLOT_VISIBILITY_SPECS: tuple[tuple[str, str], ...] = (
     ("p_now", "ターン取得／割り込み（p_now）"),
     ("p_future", "長期ターン予測（p_future）"),
     ("p_bins", "区間別確率（p_bins）"),
+    ("p_bins_user", "ユーザーのp_bins（割り込み）"),
     ("vad", "音声活動検出（MaAI VAD）"),
     ("silero_vad_score", "Silero VAD"),
     ("p_bc", "相槌確率（p_bc）"),
@@ -40,10 +41,10 @@ MAAI_PLOT_VISIBILITY_SPECS: tuple[tuple[str, str], ...] = (
     ("voice_latency", "音声対話レイテンシ"),
 )
 
-# 既定（設定ファイルに値が無いとき）で非表示にするパネル。区間別確率と、Silero VAD・頷きのパラメータ。
-# web/app/plot.js の hiddenByDefault と揃える。
+# 既定（設定ファイルに値が無いとき）で非表示にするパネル。区間別確率（ユーザーの p_bins を含む）と、
+# Silero VAD・頷きのパラメータ。web/app/plot.js の hiddenByDefault と揃える。
 MAAI_PLOT_HIDDEN_BY_DEFAULT: frozenset[str] = frozenset(
-    {"p_bins", "silero_vad_score", "nod_range", "nod_speed", "nod_count", "nod_swing_up"}
+    {"p_bins", "p_bins_user", "silero_vad_score", "nod_range", "nod_speed", "nod_count", "nod_swing_up"}
 )
 
 
@@ -122,6 +123,7 @@ class MaaiPlotWindow(QWidget):
         self.align_segment_right_edge_to_arrival = False
         self._interrupt_vad_threshold = 0.1
         self._interrupt_p_now_threshold = 0.5
+        self._interrupt_p_bins_threshold = 0.5
         self._turn_p_now_threshold = 0.5
         self._vad_on_threshold = 0.1
         self._vad_off_threshold = 0.2
@@ -326,9 +328,16 @@ class MaaiPlotWindow(QWidget):
         turn_p_now_threshold: float,
         vad_on_threshold: float = 0.1,
         vad_off_threshold: float = 0.2,
+        interrupt_p_bins_threshold: float | None = None,
     ) -> None:
         def _clamp01(v: float) -> float:
             return max(0.0, min(1.0, float(v)))
+
+        if interrupt_p_bins_threshold is not None:
+            self._interrupt_p_bins_threshold = _clamp01(interrupt_p_bins_threshold)
+            line = self._threshold_lines.get("interrupt_p_bins")
+            if line is not None:
+                line.setValue(self._interrupt_p_bins_threshold)
 
         self._interrupt_vad_threshold = _clamp01(interrupt_vad_threshold)
         self._interrupt_p_now_threshold = _clamp01(interrupt_p_now_threshold)
@@ -387,7 +396,7 @@ class MaaiPlotWindow(QWidget):
 
     @staticmethod
     def _special_plot_keys() -> tuple[str, ...]:
-        return ("x1", "x2", "p_now", "p_future", "p_bins", "vad", "silero_vad_score")
+        return ("x1", "x2", "p_now", "p_future", "p_bins", "p_bins_user", "vad", "silero_vad_score")
 
     def _infer_keys(self, result: dict[str, Any]) -> list[str]:
         special_keys = list(self._special_plot_keys())
@@ -505,6 +514,7 @@ class MaaiPlotWindow(QWidget):
             "p_now": 0.5,
             "p_future": 0.5,
             "p_bins": np.zeros((2, n_bins), dtype=float),
+            "p_bins_user": 0.0,
             "bin_times": list(DEFAULT_VAP_BIN_TIMES_SEC),
             "vad": [0.0, 0.0],
             "silero_vad_score": 0.0,
@@ -1292,6 +1302,30 @@ class MaaiPlotWindow(QWidget):
                 self._tune_maai_time_series_item(high_curve)
                 self._tune_maai_time_series_item(low_curve)
                 self.curves[key] = {"high": high_curve, "low": low_curve}
+            elif key == "p_bins_user":
+                # ユーザー（話者 0）の p_bins の時系列。割り込みの条件「ユーザーのp_bins」が見る値
+                self._configure_plot(
+                    plot,
+                    title="ユーザーのp_bins（黄：0.6〜2秒先／灰：0〜0.6秒／赤破線：割り込みしきい値）",
+                    x_range=(-self.shown_context_sec, 0.0),
+                )
+                plot.setYRange(0.0, 1.0, padding=0.0)
+                buf = np.zeros(self.MAX_CONTEXT_LEN, dtype=float)
+                now_curve = plot.plot(self._x_ctx, buf, pen=pg.mkPen((170, 170, 170), width=1.2))
+                future_curve = plot.plot(
+                    self._x_ctx,
+                    buf,
+                    pen=pg.mkPen((245, 189, 0), width=1.6),
+                    fillLevel=0.0,
+                    brush=pg.mkBrush(245, 189, 0, 70),
+                )
+                self._tune_maai_time_series_item(now_curve)
+                self._tune_maai_time_series_item(future_curve)
+                self.curves[key] = {"now": now_curve, "future": future_curve}
+                self._threshold_lines["interrupt_p_bins"] = plot.addLine(
+                    y=float(self._interrupt_p_bins_threshold),
+                    pen=pg.mkPen((230, 90, 90), width=1.2, style=pg.QtCore.Qt.PenStyle.DashLine),
+                )
             elif key == "p_bins":
                 self._configure_plot(plot, title="p_bins（現在時刻の区間別確率）", x_range=(0.0, 1.0))
                 self.data_buffer[key] = np.array(val, dtype=float)
@@ -1991,6 +2025,12 @@ class MaaiPlotWindow(QWidget):
             ev = float(source_ts)
         else:
             ev = infer_t if infer_t is not None else time.time()
+        # ユーザー（話者 0）の p_bins（[ユーザー, システム]）。ユーザーのp_bins の欄に描く
+        for src_key, series_key in (("p_bins_future", "p_bins_user_future"), ("p_bins_now", "p_bins_user_now")):
+            if src_key in result:
+                arr = np.array(result[src_key], dtype=float).reshape(-1)
+                if arr.size > 0:  # 先頭がユーザー（_first_float は最後＝システムを取るので使わない）
+                    self._append_event_value(series_key, float(arr[0]), ev)
         meta_keys = {
             "t",
             "source_ts_start",
@@ -2088,6 +2128,13 @@ class MaaiPlotWindow(QWidget):
                         wave.setData(self._x_wave, np.array(buf, dtype=float))
                 else:
                     curve.setData(self._x_wave, np.array(buf, dtype=float))
+            elif key == "p_bins_user":
+                curves = self.curves.get(key)
+                if not isinstance(curves, dict):
+                    continue
+                for part in ("now", "future"):
+                    x, y = self._event_series_xy(f"p_bins_user_{part}", audio_now)
+                    curves[part].setData(x, self._clip_positive(y))
             elif key in ("p_now", "p_future") or (key.startswith("p_") and key != "p_bins"):
                 if key not in self.curves:
                     continue

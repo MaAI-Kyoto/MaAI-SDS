@@ -1702,6 +1702,7 @@ def build_ui(controller) -> None:
     )
     controller.voice_dialog_interrupt_vad_threshold_edit.editingFinished.connect(controller._sync_maai_plot_thresholds)
     controller.voice_dialog_interrupt_pnow_threshold_edit.editingFinished.connect(controller._sync_maai_plot_thresholds)
+    controller.voice_dialog_interrupt_pbins_threshold_edit.editingFinished.connect(controller._sync_maai_plot_thresholds)
     controller.voice_dialog_opening_utterance_edit.editingFinished.connect(controller._save_app_config)
     controller.voice_dialog_scheduled_exit_sec_edit.editingFinished.connect(controller._save_app_config)
     controller.voice_dialog_scheduled_exit_utterance_edit.editingFinished.connect(controller._save_app_config)

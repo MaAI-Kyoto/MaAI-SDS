@@ -793,11 +793,13 @@ class MMDAgentController(
 
         vad_edit = getattr(self, "voice_dialog_interrupt_vad_threshold_edit", None)
         pnow_edit = getattr(self, "voice_dialog_interrupt_pnow_threshold_edit", None)
+        pbins_edit = getattr(self, "voice_dialog_interrupt_pbins_threshold_edit", None)
         turn_edit = getattr(self, "asr_maai_turn_threshold_edit", None)
         vad_on_edit = getattr(self, "asr_vad_on_threshold_edit", None)
         vad_off_edit = getattr(self, "asr_vad_off_threshold_edit", None)
         interrupt_vad = _parse_or_default(vad_edit.text() if vad_edit is not None else "0.1", 0.1)
         interrupt_p_now = _parse_or_default(pnow_edit.text() if pnow_edit is not None else "0.5", 0.5)
+        interrupt_p_bins = _parse_or_default(pbins_edit.text() if pbins_edit is not None else "0.5", 0.5)
         turn_p_now = _parse_or_default(turn_edit.text() if turn_edit is not None else "0.5", 0.5)
         vad_on = _parse_or_default(vad_on_edit.text() if vad_on_edit is not None else "0.1", 0.1)
         vad_off = _parse_or_default(vad_off_edit.text() if vad_off_edit is not None else "0.2", 0.2)
@@ -807,6 +809,7 @@ class MMDAgentController(
             turn_p_now_threshold=turn_p_now,
             vad_on_threshold=vad_on,
             vad_off_threshold=vad_off,
+            interrupt_p_bins_threshold=interrupt_p_bins,
         )
 
     def _get_maai_plot_flush_interval_ms(self) -> int:
