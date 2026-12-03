@@ -21,6 +21,21 @@
 
 ---
 
+## Overview
+
+MaAI-SDS is a research platform for real-time spoken dialogue. It connects speech recognition (ASR),
+a large language model (LLM) and speech synthesis (TTS) as a pipeline, and uses the VAP (Voice Activity Projection)
+models of [MaAI](https://github.com/MaAI-Kyoto/MaAI) to predict turn-taking and to generate backchannels and nods.
+The system talks through a 3D avatar in [MMDAgent-EX](https://github.com/mmdagent-ex/MMDAgent-EX).
+
+Each module runs as its own process, and engines can be switched from the settings window. Both local open models
+and cloud APIs are supported, so recent ASR and TTS models can be compared within the same dialogue system.
+
+> The source code is released under the [MIT License](LICENSE). The models and libraries it uses are covered by
+> their own licenses, some of which are non-commercial only ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
+
+The supported language is currently Japanese (the dialogue, the user interface and the documents under `docs/`). English support is planned.
+
 https://github.com/user-attachments/assets/66c60ed6-6fe8-4118-aa7f-6134aafca4a8
 
 The dialogue in the demo is in Japanese (with English subtitles). The video first pauses at key moments to show which MaAI
@@ -36,21 +51,6 @@ then plays the same dialogue again without pauses. Everything in the demo ran lo
 | Avatar | [MMDAgent-EX](https://github.com/mmdagent-ex/MMDAgent-EX) with the CG avatar [CG-CA Gene](https://github.com/mmdagent-ex/gene) |
 
 Credits: VOICEVOX:春日部つむぎ / CG-CA Gene (c) 2023 by Nagoya Institute of Technology, Moonshot R&D Goal 1 Avatar Symbiotic Society
-
-## Overview
-
-MaAI-SDS is a research platform for real-time spoken dialogue. It connects speech recognition (ASR),
-a large language model (LLM) and speech synthesis (TTS) as a pipeline, and uses the VAP (Voice Activity Projection)
-models of [MaAI](https://github.com/MaAI-Kyoto/MaAI) to predict turn-taking and to generate backchannels and nods.
-The system talks through a 3D avatar in [MMDAgent-EX](https://github.com/mmdagent-ex/MMDAgent-EX).
-
-Each module runs as its own process, and engines can be switched from the settings window. Both local open models
-and cloud APIs are supported, so recent ASR and TTS models can be compared within the same dialogue system.
-
-> The source code is released under the [MIT License](LICENSE). The models and libraries it uses are covered by
-> their own licenses, some of which are non-commercial only ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
-
-The supported language is currently Japanese (the dialogue, the user interface and the documents under `docs/`). English support is planned.
 
 ## Updates
 

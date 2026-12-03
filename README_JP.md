@@ -21,21 +21,6 @@
 
 ---
 
-https://github.com/user-attachments/assets/49675919-6c61-4c75-a0b5-7dacb9c56c27
-
-デモ動画では、待つ・ターンを取る・返事の先読み・割り込み・相槌・頷きの各場面で一時停止し、MaAI のどの出力を見て
-判断したかを示したあと、同じ対話を止めずに通しで流します。デモの構成はすべて 1 台の Windows PC 上で動かしています。
-
-| | デモで使ったもの |
-|---|---|
-| ASR | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)・ReazonSpeech k2 v2（`sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01`） |
-| LLM | Gemma 4 12B IT（`gemma-4-12b-it-qat-ud-japanese-imatrix`）を [LM Studio](https://lmstudio.ai/) で実行 |
-| TTS | [VOICEVOX Core](https://github.com/VOICEVOX/voicevox_core)（話者：春日部つむぎ） |
-| ターンテイキング・相槌・頷き | [MaAI](https://github.com/MaAI-Kyoto/MaAI)（VAP） |
-| アバター | [MMDAgent-EX](https://github.com/mmdagent-ex/MMDAgent-EX) と CG アバター [CG-CA ジェネ](https://github.com/mmdagent-ex/gene) |
-
-クレジット：VOICEVOX:春日部つむぎ ／ CG-CA Gene (c) 2023 by Nagoya Institute of Technology, Moonshot R&D Goal 1 Avatar Symbiotic Society
-
 ## 概要
 
 MaAI-SDS は、音声対話をリアルタイムに行うための研究用プラットフォームです。音声認識（ASR）・
@@ -50,6 +35,21 @@ VAP（Voice Activity Projection）モデルによるターンテイキング予�
 
 > 本体のソースコードは [MIT ライセンス](LICENSE) で公開しています。利用するモデル・ライブラリにはそれぞれの
 > ライセンスが適用され、非商用に限られるものも含まれます（[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)）。
+
+https://github.com/user-attachments/assets/49675919-6c61-4c75-a0b5-7dacb9c56c27
+
+デモ動画では、待つ・ターンを取る・返事の先読み・割り込み・相槌・頷きの各場面で一時停止し、MaAI のどの出力を見て
+判断したかを示したあと、同じ対話を止めずに通しで流します。デモの構成はすべて 1 台の Windows PC 上で動かしています。
+
+| | デモで使ったもの |
+|---|---|
+| ASR | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)・ReazonSpeech k2 v2（`sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01`） |
+| LLM | Gemma 4 12B IT（`gemma-4-12b-it-qat-ud-japanese-imatrix`）を [LM Studio](https://lmstudio.ai/) で実行 |
+| TTS | [VOICEVOX Core](https://github.com/VOICEVOX/voicevox_core)（話者：春日部つむぎ） |
+| ターンテイキング・相槌・頷き | [MaAI](https://github.com/MaAI-Kyoto/MaAI)（VAP） |
+| アバター | [MMDAgent-EX](https://github.com/mmdagent-ex/MMDAgent-EX) と CG アバター [CG-CA ジェネ](https://github.com/mmdagent-ex/gene) |
+
+クレジット：VOICEVOX:春日部つむぎ ／ CG-CA Gene (c) 2023 by Nagoya Institute of Technology, Moonshot R&D Goal 1 Avatar Symbiotic Society
 
 ## 更新履歴
 
