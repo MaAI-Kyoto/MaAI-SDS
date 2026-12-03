@@ -1301,6 +1301,7 @@ def build_dialog_orchestrator_settings(cfg: dict) -> dict[str, object]:
         "interrupt_p_now_threshold": cfg_float(cfg, "voice_dialog_interrupt_p_now_threshold", 0.0),
         "interrupt_on_user_speech": cfg_bool(cfg, "voice_dialog_interrupt_on_user_speech", False),
         "interrupt_condition": _interrupt_condition(cfg),
+        "interrupt_p_bins_threshold": _clamp(cfg_float(cfg, "voice_dialog_interrupt_p_bins_threshold", 0.5), 0.0, 1.0),
         "maai_backchannel_enabled": cfg_bool(cfg, "maai_backchannel_enabled", False),
         "maai_backchannel_prob_threshold": _clamp(
             cfg_float(cfg, "maai_backchannel_prob_threshold", 0.5), 0.0, 1.0

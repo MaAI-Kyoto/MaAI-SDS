@@ -69,6 +69,7 @@ NUMERIC_FIELDS: dict[str, tuple[float, float, bool, str]] = {
     "nod_para_speed_clip_min_edit": _PROB,
     "nod_para_speed_clip_max_edit": _PROB,
     "voice_dialog_interrupt_pnow_threshold_edit": _PROB,
+    "voice_dialog_interrupt_pbins_threshold_edit": _PROB,
     "voice_dialog_interrupt_vad_threshold_edit": _PROB,
     "tsukasa_alpha_edit": _PROB,
     "tsukasa_beta_edit": _PROB,

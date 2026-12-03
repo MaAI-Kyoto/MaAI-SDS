@@ -1080,6 +1080,7 @@ def main() -> int:
                 "mode": turn_vap_mode,
                 "lang": turn_vap_lang,
                 "label": "turn_vap",
+                "return_p_bins": True,  # 話者ごとの p_bins（割り込みの条件 user_p_bins が使う）
             }
             if turn_vap_local_model is not None:
                 _tv_cfg["local_model"] = turn_vap_local_model
@@ -1224,7 +1225,7 @@ def main() -> int:
         if turn_vap_enabled:
             turn_slot = _create_slot("turn_vap", turn_vap_frame_rate)
             model_slots["turn_vap"] = turn_slot
-            turn_model = Maai(
+            turn_kw: dict[str, Any] = dict(
                 mode=turn_vap_mode,
                 lang=turn_vap_lang,
                 frame_rate=turn_vap_frame_rate,
@@ -1236,6 +1237,11 @@ def main() -> int:
                 **mimi_kw,
                 **onnx_thread_kw,
             )
+            # 話者ごとの p_bins（割り込みの条件 user_p_bins が使う）。受け取れない古い maai では付けない
+            try:
+                turn_model = Maai(**turn_kw, return_p_bins=True)
+            except TypeError:
+                turn_model = Maai(**turn_kw)
             capture = install_chunk_frame_capture(
                 turn_model, inference_chunk_frames=_inference_chunk_frames_now()
             )

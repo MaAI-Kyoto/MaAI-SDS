@@ -16,6 +16,23 @@ def _safe_float(value: object, default: float = 0.0) -> float:
     except Exception:
         return float(default)
 
+
+def _speaker_value(obj: Any, speaker: int) -> float | None:
+    """[話者0, 話者1] の形の値から、その話者の値を取る（p_bins_now / p_bins_future）。読めなければ None。"""
+    if not isinstance(obj, (list, tuple)) or len(obj) <= speaker:
+        return None
+    value = obj[speaker]
+    if isinstance(value, (list, tuple)):  # 余分な次元があれば平らにして平均
+        flat = [float(v) for v in value if isinstance(v, (int, float))]
+        if not flat:
+            return None
+        value = sum(flat) / len(flat)
+    try:
+        out = float(value)
+    except (TypeError, ValueError):
+        return None
+    return out if out == out else None
+
 def _maai_audio_timeline_extra(payload: dict[str, Any]) -> dict[str, object]:
     """MaAI ワーカー付与の source_sample_end / audio_timeline_sec を表出イベントへ引き継ぐ。"""
     out: dict[str, object] = {}
@@ -72,6 +89,8 @@ class DialogOrchestratorState:
     last_turn_wall_ts: float | None = None
     # 返事の読み上げが終わった（止めた）時刻。ターン取得から読み上げ終わりまでは相槌を打たない
     last_tts_done_wall_ts: float | None = None
+    # 割り込みの条件 user_p_bins で、ユーザーの p_bins がしきい値以上だったフレームの連続数
+    interrupt_p_bins_frames: int = 0
     prev_turn_probability: float | None = None
     prev_p_future: float | None = None
     # p_future しきい値上抜けで開始した LLM/TTS 先読み（ターン未取得）。
@@ -133,10 +152,20 @@ def normalize_turn_condition(value: object) -> str:
 # p_now（既定）：p_now が割り込みの p_now しきい値未満なら割り込む。
 # p_now_and_future：p_now に加えて p_future も割り込みの p_now しきい値未満のときだけ割り込む
 #   （p_future もシステム側に寄っていない＝ユーザーがこの先も話しそうなときだけ止める）。
+# user_p_bins：ユーザーの p_bins_future（ユーザーが 0.6〜2 秒先も話している確率）が割り込みの p_bins しきい値
+#   以上のフレームが続いたら割り込む。p_now / p_future は 2 話者の比なので、システムが話している間は
+#   システム側に寄ったままになり、ユーザーが割って入っても下がりきらない。p_bins は話者ごとの確率なので、
+#   システムの声に引っ張られずに「ユーザーがこの先も話し続けそうか」を見られる（相槌のような短い声は低い）。
+#   p_bins が届かない経路（古い maai など）では p_now だけで判定する。
 # p_future が届かない経路では、どちらでも p_now だけで判定する。
 INTERRUPT_CONDITION_P_NOW = "p_now"
 INTERRUPT_CONDITION_P_NOW_AND_FUTURE = "p_now_and_future"
-INTERRUPT_CONDITIONS = (INTERRUPT_CONDITION_P_NOW, INTERRUPT_CONDITION_P_NOW_AND_FUTURE)
+INTERRUPT_CONDITION_USER_P_BINS = "user_p_bins"
+INTERRUPT_CONDITIONS = (
+    INTERRUPT_CONDITION_P_NOW, INTERRUPT_CONDITION_P_NOW_AND_FUTURE, INTERRUPT_CONDITION_USER_P_BINS,
+)
+# user_p_bins で、しきい値以上が何フレーム続いたら割り込むか（物音の 1 フレームで止めない）
+INTERRUPT_P_BINS_FRAMES = 2
 DEFAULT_INTERRUPT_CONDITION = INTERRUPT_CONDITION_P_NOW
 
 
@@ -331,6 +360,10 @@ class DialogOrchestrator:
 
     def _interrupt_condition(self) -> str:
         return normalize_interrupt_condition(self.settings.get("interrupt_condition"))
+
+    def _interrupt_p_bins_threshold(self) -> float:
+        value = _safe_float(self.settings.get("interrupt_p_bins_threshold", 0.5), 0.5)
+        return max(0.0, min(1.0, value))
 
     def _interrupt_maai_vad_threshold(self) -> float:
         """MaAI の vad[0] 用。Silero スコア用の interrupt_vad_threshold とスケールが異なるため分離する。"""
@@ -880,6 +913,9 @@ class DialogOrchestrator:
                 p_future = float(pfut_obj[1] if isinstance(pfut_obj, (list, tuple)) else pfut_obj)
             except Exception:
                 p_future = None
+        # ユーザー（話者 0）の p_bins。直近（0〜0.6 秒）とこの先（0.6〜2 秒）。届かなければ None
+        user_bins_now = _speaker_value(result.get("p_bins_now"), 0)
+        user_bins_future = _speaker_value(result.get("p_bins_future"), 0)
         # 割り込み・ターンロック解除: silero_vad_score を優先（controller が ASR Silero をマージ）
         try:
             if silero_vad_obj is not None:
@@ -906,16 +942,26 @@ class DialogOrchestrator:
         ):
             self.state.turn_blocked_until_user_speech = False
         interrupt_p_thr = self._interrupt_p_now_threshold()
-        future_ok = (
-            self._interrupt_condition() != INTERRUPT_CONDITION_P_NOW_AND_FUTURE
-            or p_future is None
-            or p_future < interrupt_p_thr
-        )
+        condition = self._interrupt_condition()
+        if condition == INTERRUPT_CONDITION_USER_P_BINS and user_bins_future is not None:
+            # ユーザーの声があり、この先も話していそうなフレームが続いたら
+            if self.state.vad_active and user_bins_future >= self._interrupt_p_bins_threshold():
+                self.state.interrupt_p_bins_frames += 1
+            else:
+                self.state.interrupt_p_bins_frames = 0
+            prob_ok = self.state.interrupt_p_bins_frames >= INTERRUPT_P_BINS_FRAMES
+        else:
+            self.state.interrupt_p_bins_frames = 0
+            future_ok = (
+                condition != INTERRUPT_CONDITION_P_NOW_AND_FUTURE
+                or p_future is None
+                or p_future < interrupt_p_thr
+            )
+            prob_ok = p_now < interrupt_p_thr and future_ok
         interrupt_wanted = (
             bool(self.settings.get("interrupt_on_user_speech", True))
             and self.state.vad_active
-            and p_now < interrupt_p_thr
-            and future_ok
+            and prob_ok
             and (not self.state.opening_tts_pending)
             and (not self.state.scheduled_exit_speaking)
         )
@@ -927,7 +973,8 @@ class DialogOrchestrator:
             # interrupt_condition はログ用で毎フレーム不要。立ち上がりだけ出す。
             if not was_interrupt:
                 events.append(
-                    {"type": "interrupt_condition", "vad": vad_for_interrupt, "p_now": p_now, "p_future": p_future}
+                    {"type": "interrupt_condition", "vad": vad_for_interrupt, "p_now": p_now, "p_future": p_future,
+                     "condition": condition, "user_p_bins_now": user_bins_now, "user_p_bins_future": user_bins_future}
                 )
             # LLM 完了後の TTS のみの区間では llm_in_progress も turn_blocked も false になり得る。
             # 再生有無の判定は _voice_dialog_interrupt_system_speech 側に任せる。

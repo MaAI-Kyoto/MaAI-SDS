@@ -56,7 +56,7 @@ _KEEP_TYPES = {
 # MaAI の結果（フレームごと）から残す値。頷きの予測（nod_range・nod_speed・nod_count_probs・nod_swing_up_prob
 # など）は名前が nod_ で始まるので、それも全部残す。
 _MAAI_EVENTS = ("maai_result", "maai_nod_result", "maai_bc_result")
-_MAAI_KEYS = ("p_now", "p_future", "vad", "p_bc", "p_nod", "source_ts_end")
+_MAAI_KEYS = ("p_now", "p_future", "vad", "p_bins_now", "p_bins_future", "p_bc", "p_nod", "source_ts_end")
 _DROP_KEYS = {"audio", "audio_peaks", "history", "messages", "_src"}
 
 

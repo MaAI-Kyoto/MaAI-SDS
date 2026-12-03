@@ -46,6 +46,7 @@ APP_CONFIG_FIELDS: tuple[tuple[str, str, str, bool, object, object, str, object]
     ('avatar_browser_http_port', 'avatar_browser_http_port_edit', 'text', False, None, '8010', 'setText', None),
     ('avatar_browser_web_dir', 'avatar_browser_web_dir_edit', 'text', False, None, '', 'setText', None),
     ('voice_dialog_interrupt_condition', 'voice_dialog_interrupt_condition_combo', 'combo', False, None, 'p_now', 'setCurrentIndex', None),
+    ('voice_dialog_interrupt_p_bins_threshold', 'voice_dialog_interrupt_pbins_threshold_edit', 'text', False, None, '0.5', 'setText', None),
     ('asr_speechcpp_device', 'asr_speechcpp_device_combo', 'combo', False, None, 'gpu', 'setCurrentIndex', None),
     ('asr_speechcpp_threads', 'asr_speechcpp_threads_edit', 'text', False, None, '0', 'setText', None),
     ('asr_speechcpp_language', 'asr_speechcpp_language_edit', 'text', False, None, '', 'setText', None),
