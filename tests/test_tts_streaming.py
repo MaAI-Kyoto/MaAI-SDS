@@ -249,6 +249,15 @@ class TrailingPunctTest(unittest.TestCase):
         self.assertEqual(strip("本当ですか？"), "本当ですか？")
         self.assertEqual(strip("。"), "。")  # 句読点だけなら空にしない
 
+    def test_tts_test_text_is_stripped_too(self) -> None:
+        from maai_sds.dialog.runtime import VoiceDialogRuntime as DialogRuntime
+
+        out = DialogRuntime._strip_tts_test_text({"utterance": "TTSテストです。", "inputs": {"text": "TTSテストです。"}})
+        self.assertEqual((out["utterance"], out["inputs"]["text"]), ("TTSテストです", "TTSテストです"))
+        off = {"utterance": "テスト、", "inputs": {"text": "テスト、", "custom_strip_trailing_punct": False}}
+        self.assertEqual(DialogRuntime._strip_tts_test_text(off)["inputs"]["text"], "テスト、")
+        self.assertEqual(DialogRuntime._strip_tts_test_text({"inputs": {"text": "本当？"}})["inputs"]["text"], "本当？")
+
     def test_setting_reaches_the_tts_inputs(self) -> None:
         from maai_sds.dialog import settings as vds
 

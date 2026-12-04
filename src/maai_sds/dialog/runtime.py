@@ -3122,7 +3122,23 @@ class VoiceDialogRuntime:
         else:
             self._emit({"type": "log", "message": f"[run_llm_test] dispatched rid={rid}"})
 
+    @staticmethod
+    def _strip_tts_test_text(payload: dict) -> dict:
+        """TTS テストも、末尾の「、」「。」を落としてから合成する（対話の区切った文と同じ。設定でオフにできる）。"""
+        out = dict(payload)
+        inputs = dict(out.get("inputs") or {}) if isinstance(out.get("inputs"), dict) else None
+        if not (inputs or {}).get("custom_strip_trailing_punct", True):
+            return out
+        if inputs is not None:
+            if "text" in inputs:
+                inputs["text"] = tps.strip_trailing_punct_for_tts(str(inputs.get("text") or ""))
+            out["inputs"] = inputs
+        if "utterance" in out:
+            out["utterance"] = tps.strip_trailing_punct_for_tts(str(out.get("utterance") or ""))
+        return out
+
     def handle_run_tts_test(self, payload: dict) -> None:
+        payload = self._strip_tts_test_text(payload)
         rid = str(payload.get("request_id", "")).strip() or f"run-tts-{int(time.time() * 1000)}"
         engine = str(payload.get("engine", "")).strip()
         inputs = payload.get("inputs") if isinstance(payload.get("inputs"), dict) else {}
@@ -3339,7 +3355,7 @@ class VoiceDialogRuntime:
         threading.Thread(target=_run, daemon=True, name="orch-llm-gui-test").start()
 
     def handle_start_tts_gui_test(self, payload: dict) -> None:
-        tcmd = dict(payload)
+        tcmd = self._strip_tts_test_text(payload)
 
         def _run() -> None:
             try:
