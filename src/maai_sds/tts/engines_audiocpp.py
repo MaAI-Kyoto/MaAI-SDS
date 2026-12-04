@@ -147,7 +147,7 @@ class Lfm2AudioEngine(_AudioCppStreamingEngine):
 
 
 class IrodoriAudioCppEngine(_AudioCppStreamingEngine):
-    """Irodori-TTS の audio.cpp 版（500M v3 / 600M v3 VoiceDesign）。`irodori_backend` = audiocpp。
+    """Irodori-TTS の audio.cpp 版（500M v3 / v4.1 Small MF / 600M v3 VoiceDesign）。`irodori_backend` = audiocpp。
 
     - 声：参照 WAV があればそれを真似る（`voice_ref`）。600M VoiceDesign はキャプション（`voice` の文）で声を指定する。
     - seed を固定する（参照 WAV もキャプションも無いときの声は seed で決まる。speech.cpp 版と同じ理由）。
@@ -190,7 +190,9 @@ class IrodoriAudioCppEngine(_AudioCppStreamingEngine):
         elif self.uses_caption:
             caption = self._caption(req)
             if caption:
-                body["caption"] = caption
+                # 声の説明文はモデルの要求オプション（options の instruct）で渡す。本文の直下に caption と書くと
+                # audio.cpp は読まずに無視し、説明文を変えても同じ声になっていた
+                body["options"] = {"instruct": caption}
         return body
 
     def _voice_label(self, req: dict[str, Any]) -> str:

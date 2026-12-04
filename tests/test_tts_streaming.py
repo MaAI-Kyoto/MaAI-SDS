@@ -138,13 +138,15 @@ class AudioCppEngineTest(unittest.TestCase):
                                         "audiocpp_model_path": ".", "voice": "低い声", "seed": 7})
             vd.load()
             vd.synthesize({"text": "あ"})
-            self.assertEqual(_FakeAudioCpp.bodies[-1]["caption"], "低い声")
+            # 説明文は options の instruct で渡す（本文の直下の caption は audio.cpp が無視する）
+            self.assertEqual(_FakeAudioCpp.bodies[-1]["options"], {"instruct": "低い声"})
+            self.assertNotIn("caption", _FakeAudioCpp.bodies[-1])
             self.assertEqual(_FakeAudioCpp.bodies[-1]["seed"], 7)
             base = IrodoriAudioCppEngine({"audiocpp_port": srv.port, "audiocpp_model": "500m-v3",
                                           "audiocpp_model_path": ".", "voice": "低い声"})
             base.load()
             base.synthesize({"text": "あ"})
-            self.assertNotIn("caption", _FakeAudioCpp.bodies[-1])
+            self.assertNotIn("options", _FakeAudioCpp.bodies[-1])
             self.assertEqual(_FakeAudioCpp.bodies[-1]["model"], "irodori-tts-500m-v3")
 
 
