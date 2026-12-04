@@ -2930,7 +2930,7 @@
                       "subs": []
                     },
                     {
-                      "value": "Irodori-v4::irodori_backend_combo=speechcpp",
+                      "value": "Irodori-v4::irodori_backend_combo=speechcpp&irodori_speechcpp_model_combo=irodori-tts-mf:q8_0",
                       "label": "Irodori-TTS v4.1 Small MF（speech.cpp）",
                       "group": "speech.cpp",
                       "engine": "Irodori-v4",
@@ -2938,6 +2938,26 @@
                         {
                           "config_key": "irodori_backend",
                           "value": "speechcpp"
+                        },
+                        {
+                          "config_key": "irodori_speechcpp_model",
+                          "value": "irodori-tts-mf:q8_0"
+                        }
+                      ]
+                    },
+                    {
+                      "value": "Irodori-v4::irodori_backend_combo=speechcpp&irodori_speechcpp_model_combo=yomi-mf",
+                      "label": "Irodori-TTS v4.1 Small MF Yomi・読み改善（speech.cpp）",
+                      "group": "speech.cpp",
+                      "engine": "Irodori-v4",
+                      "subs": [
+                        {
+                          "config_key": "irodori_backend",
+                          "value": "speechcpp"
+                        },
+                        {
+                          "config_key": "irodori_speechcpp_model",
+                          "value": "yomi-mf"
                         }
                       ]
                     },
@@ -2970,6 +2990,22 @@
                         {
                           "config_key": "irodori_audiocpp_model",
                           "value": "v4.1-small-mf"
+                        }
+                      ]
+                    },
+                    {
+                      "value": "Irodori-v4::irodori_backend_combo=audiocpp&irodori_audiocpp_model_combo=v4.1-small-mf-yomi",
+                      "label": "Irodori-TTS v4.1 Small MF Yomi・読み改善（audio.cpp）",
+                      "group": "audio.cpp",
+                      "engine": "Irodori-v4",
+                      "subs": [
+                        {
+                          "config_key": "irodori_backend",
+                          "value": "audiocpp"
+                        },
+                        {
+                          "config_key": "irodori_audiocpp_model",
+                          "value": "v4.1-small-mf-yomi"
                         }
                       ]
                     },
@@ -4143,150 +4179,25 @@
               ]
             },
             {
-              "label": "モデル（audio.cpp）",
+              "label": "参照WAV（任意・クローニング）",
               "widgets": [
                 {
-                  "attr": "irodori_audiocpp_model_combo",
-                  "config_key": "irodori_audiocpp_model",
+                  "attr": "irodori_reference_audio_edit",
+                  "config_key": "irodori_reference_audio",
                   "scope": "app",
-                  "tooltip": "VoiceDesignは声質キャプション（話者欄の文）で声を指定します。参照WAVがあればそちらを優先します。",
-                  "hidden": true,
-                  "kind": "combo",
-                  "items": [
-                    {
-                      "value": "500m-v3",
-                      "label": "Irodori-TTS 500M v3"
-                    },
-                    {
-                      "value": "v4.1-small-mf",
-                      "label": "Irodori-TTS v4.1 Small MF（速い）"
-                    },
-                    {
-                      "value": "600m-v3-voicedesign",
-                      "label": "Irodori-TTS 600M v3 VoiceDesign（声を文章で指定）"
-                    }
-                  ],
-                  "value": "500m-v3"
-                }
-              ]
-            },
-            {
-              "label": "サーバーホスト（audio.cpp）",
-              "widgets": [
+                  "tooltip": "この声を真似て読み上げます。Irodori は参照WAVが無いと文ごとに声が大きく変わるので、空欄で声の説明文も既定のままなら、同封の声（assets/voices/irodori_default_voice.wav。Irodoriで作った実在しない人の声）を使います。説明文を書いたときは説明文で声を決めます。",
+                  "kind": "line",
+                  "value": "",
+                  "password": false
+                },
                 {
-                  "attr": "irodori_audiocpp_host_edit",
-                  "config_key": "irodori_audiocpp_host",
+                  "attr": "irodori_reference_audio_browse_btn",
+                  "config_key": null,
                   "scope": "app",
                   "tooltip": null,
-                  "kind": "line",
-                  "value": "127.0.0.1",
-                  "password": false
-                }
-              ]
-            },
-            {
-              "label": "サーバーポート（audio.cpp）",
-              "widgets": [
-                {
-                  "attr": "irodori_audiocpp_port_edit",
-                  "config_key": "irodori_audiocpp_port",
-                  "scope": "app",
-                  "tooltip": "範囲：1〜65535",
-                  "kind": "line",
-                  "value": "18083",
-                  "password": false,
-                  "numeric": {
-                    "min": 1,
-                    "max": 65535,
-                    "decimals": false,
-                    "note": null
-                  }
-                }
-              ]
-            },
-            {
-              "label": "生成ステップ数（audio.cpp・0＝モデルの既定）",
-              "widgets": [
-                {
-                  "attr": "irodori_audiocpp_steps_edit",
-                  "config_key": "irodori_audiocpp_steps",
-                  "scope": "app",
-                  "tooltip": "audio.cpp版の生成ステップ数です。0ならモデルの既定（v4.1 Small MFは4、500M v3・600M VoiceDesignは40）。GPUでは増やしても遅くなるのは少しで、読みが良くなることがあります。\n範囲：0〜64",
-                  "kind": "line",
-                  "value": "0",
-                  "password": false,
-                  "numeric": {
-                    "min": 0,
-                    "max": 64,
-                    "decimals": false,
-                    "note": null
-                  }
-                }
-              ]
-            },
-            {
-              "label": "モデル（speech.cpp）",
-              "widgets": [
-                {
-                  "attr": "irodori_speechcpp_model_combo",
-                  "config_key": "irodori_speechcpp_model",
-                  "scope": "app",
-                  "tooltip": "Yomiは、v4.1 Small MFの文章を読み込む部分を、漢字の読みを良くしたYomi（takuma104）のものに替えたモデルです。速さはMFと同じです。初めて使うときにHugging Faceから取ってきます。",
-                  "kind": "combo",
-                  "items": [
-                    {
-                      "value": "irodori-tts-mf:q8_0",
-                      "label": "Irodori-TTS v4.1 Small MF（速い）"
-                    },
-                    {
-                      "value": "yomi-mf",
-                      "label": "Irodori-TTS v4.1 Small MF Yomi（漢字の読みが良い・初回に約1.2GB取得）"
-                    }
-                  ],
-                  "value": "irodori-tts-mf:q8_0"
-                }
-              ]
-            },
-            {
-              "label": "実行デバイス（speech.cpp）",
-              "widgets": [
-                {
-                  "attr": "irodori_speechcpp_device_combo",
-                  "config_key": "irodori_speechcpp_device",
-                  "scope": "app",
-                  "tooltip": "CPUでは1文4秒前後かかり、対話には向きません。",
-                  "kind": "combo",
-                  "items": [
-                    {
-                      "value": "gpu",
-                      "label": "GPU（外付け。無ければCPU）"
-                    },
-                    {
-                      "value": "cpu",
-                      "label": "CPU"
-                    }
-                  ],
-                  "value": "gpu"
-                }
-              ]
-            },
-            {
-              "label": "生成ステップ数（speech.cpp・既定＝4）",
-              "widgets": [
-                {
-                  "attr": "irodori_speechcpp_steps_edit",
-                  "config_key": "irodori_speechcpp_steps",
-                  "scope": "app",
-                  "tooltip": "speech.cpp版の生成ステップ数です。MFモデルは4で作られています。\n範囲：1〜40",
-                  "kind": "line",
-                  "value": "4",
-                  "password": false,
-                  "numeric": {
-                    "min": 1,
-                    "max": 40,
-                    "decimals": false,
-                    "note": null
-                  }
+                  "kind": "button",
+                  "text": "参照…",
+                  "browse_target": "irodori_reference_audio_edit"
                 }
               ]
             },
@@ -4309,7 +4220,175 @@
                   }
                 }
               ]
+            }
+          ]
+        },
+        {
+          "title": "Irodori（speech.cpp）",
+          "rows": [
+            {
+              "label": "モデル",
+              "widgets": [
+                {
+                  "attr": "irodori_speechcpp_model_combo",
+                  "config_key": "irodori_speechcpp_model",
+                  "scope": "app",
+                  "tooltip": "Yomiは、v4.1 Small MFの文章を読み込む部分を、漢字の読みを良くしたYomi（takuma104）のものに替えたモデルです。速さはMFと同じです。初めて使うときにHugging Faceから取ってきます。",
+                  "hidden": true,
+                  "kind": "combo",
+                  "items": [
+                    {
+                      "value": "irodori-tts-mf:q8_0",
+                      "label": "Irodori-TTS v4.1 Small MF（速い）"
+                    },
+                    {
+                      "value": "yomi-mf",
+                      "label": "Irodori-TTS v4.1 Small MF Yomi（漢字の読みが良い・初回に約1.2GB取得）"
+                    }
+                  ],
+                  "value": "irodori-tts-mf:q8_0"
+                }
+              ]
             },
+            {
+              "label": "実行デバイス",
+              "widgets": [
+                {
+                  "attr": "irodori_speechcpp_device_combo",
+                  "config_key": "irodori_speechcpp_device",
+                  "scope": "app",
+                  "tooltip": "CPUでは1文4秒前後かかり、対話には向きません。",
+                  "kind": "combo",
+                  "items": [
+                    {
+                      "value": "gpu",
+                      "label": "GPU（外付け。無ければCPU）"
+                    },
+                    {
+                      "value": "cpu",
+                      "label": "CPU"
+                    }
+                  ],
+                  "value": "gpu"
+                }
+              ]
+            },
+            {
+              "label": "生成ステップ数（既定＝4）",
+              "widgets": [
+                {
+                  "attr": "irodori_speechcpp_steps_edit",
+                  "config_key": "irodori_speechcpp_steps",
+                  "scope": "app",
+                  "tooltip": "speech.cpp版の生成ステップ数です。MFモデルは4で作られています。\n範囲：1〜40",
+                  "kind": "line",
+                  "value": "4",
+                  "password": false,
+                  "numeric": {
+                    "min": 1,
+                    "max": 40,
+                    "decimals": false,
+                    "note": null
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Irodori（audio.cpp）",
+          "rows": [
+            {
+              "label": "モデル",
+              "widgets": [
+                {
+                  "attr": "irodori_audiocpp_model_combo",
+                  "config_key": "irodori_audiocpp_model",
+                  "scope": "app",
+                  "tooltip": "VoiceDesignは声質キャプション（話者欄の文）で声を指定します。参照WAVがあればそちらを優先します。",
+                  "hidden": true,
+                  "kind": "combo",
+                  "items": [
+                    {
+                      "value": "500m-v3",
+                      "label": "Irodori-TTS 500M v3"
+                    },
+                    {
+                      "value": "v4.1-small-mf",
+                      "label": "Irodori-TTS v4.1 Small MF（速い）"
+                    },
+                    {
+                      "value": "v4.1-small-mf-yomi",
+                      "label": "Irodori-TTS v4.1 Small MF Yomi（漢字の読みが良い・初回に約1.4GB取得）"
+                    },
+                    {
+                      "value": "600m-v3-voicedesign",
+                      "label": "Irodori-TTS 600M v3 VoiceDesign（声を文章で指定）"
+                    }
+                  ],
+                  "value": "500m-v3"
+                }
+              ]
+            },
+            {
+              "label": "生成ステップ数（0＝モデルの既定）",
+              "widgets": [
+                {
+                  "attr": "irodori_audiocpp_steps_edit",
+                  "config_key": "irodori_audiocpp_steps",
+                  "scope": "app",
+                  "tooltip": "audio.cpp版の生成ステップ数です。0ならモデルの既定（v4.1 Small MFは4、500M v3・600M VoiceDesignは40）。GPUでは増やしても遅くなるのは少しで、読みが良くなることがあります。\n範囲：0〜64",
+                  "kind": "line",
+                  "value": "0",
+                  "password": false,
+                  "numeric": {
+                    "min": 0,
+                    "max": 64,
+                    "decimals": false,
+                    "note": null
+                  }
+                }
+              ]
+            },
+            {
+              "label": "サーバーホスト",
+              "widgets": [
+                {
+                  "attr": "irodori_audiocpp_host_edit",
+                  "config_key": "irodori_audiocpp_host",
+                  "scope": "app",
+                  "tooltip": null,
+                  "kind": "line",
+                  "value": "127.0.0.1",
+                  "password": false
+                }
+              ]
+            },
+            {
+              "label": "サーバーポート",
+              "widgets": [
+                {
+                  "attr": "irodori_audiocpp_port_edit",
+                  "config_key": "irodori_audiocpp_port",
+                  "scope": "app",
+                  "tooltip": "範囲：1〜65535",
+                  "kind": "line",
+                  "value": "18083",
+                  "password": false,
+                  "numeric": {
+                    "min": 1,
+                    "max": 65535,
+                    "decimals": false,
+                    "note": null
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Irodori（PyTorch・専用の環境）",
+          "rows": [
             {
               "label": "Irodori Python実行ファイル",
               "widgets": [
@@ -4339,30 +4418,7 @@
               ]
             },
             {
-              "label": "参照WAV（任意・クローニング）",
-              "widgets": [
-                {
-                  "attr": "irodori_reference_audio_edit",
-                  "config_key": "irodori_reference_audio",
-                  "scope": "app",
-                  "tooltip": "この声を真似て読み上げます。Irodori は参照WAVが無いと文ごとに声が大きく変わるので、空欄で声の説明文も既定のままなら、同封の声（assets/voices/irodori_default_voice.wav。Irodoriで作った実在しない人の声）を使います。説明文を書いたときは説明文で声を決めます。",
-                  "kind": "line",
-                  "value": "",
-                  "password": false
-                },
-                {
-                  "attr": "irodori_reference_audio_browse_btn",
-                  "config_key": null,
-                  "scope": "app",
-                  "tooltip": null,
-                  "kind": "button",
-                  "text": "参照…",
-                  "browse_target": "irodori_reference_audio_edit"
-                }
-              ]
-            },
-            {
-              "label": "生成ステップ数（PyTorch・既定＝16）",
+              "label": "生成ステップ数（既定＝16）",
               "widgets": [
                 {
                   "attr": "irodori_steps_edit",

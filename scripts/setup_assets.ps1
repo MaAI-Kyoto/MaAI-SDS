@@ -837,6 +837,9 @@ function Invoke-IrodoriAudioCppGguf {
         "audio.cpp\models\Irodori-TTS-600M-v3-VoiceDesign-GGUF\irodori-tts-600m-v3-voicedesign-q8_0.gguf"
     Get-AudioCppModelFile "$base/Irodori-TTS-v4-Small-GGUF/irodori-tts-v4.1-small-mf-q8_0.gguf" `
         "audio.cpp\models\Irodori-TTS-v4-Small-GGUF\irodori-tts-v4.1-small-mf-q8_0.gguf"
+    # Yomi-MF（v4.1 Small MF の文章側を Yomi に替え、漢字の読みを良くしたもの）。版を固定する
+    Get-AudioCppModelFile "https://huggingface.co/kazu44ttaka/Irodori-TTS-v4.1-Small-MF-Yomi-GGUF/resolve/a5cb7a064a774ccb3f540471926b3a4e31bc7041/irodori-tts-v4.1-small-mf-yomi-q8_0.gguf" `
+        "audio.cpp\models\Irodori-TTS-v4.1-Small-MF-Yomi-GGUF\irodori-tts-v4.1-small-mf-yomi-q8_0.gguf"
 }
 
 function Invoke-SupertonicGguf([switch]$Nested) {

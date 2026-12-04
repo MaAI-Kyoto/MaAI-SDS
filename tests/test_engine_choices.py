@@ -133,6 +133,56 @@ class ComboTest(unittest.TestCase):
         self.assertEqual(combo.current_label(), "Irodori-TTS 600M v3 VoiceDesign（audio.cpp）")
 
 
+class IrodoriYomiRowsTest(unittest.TestCase):
+    def test_yomi_rows_pick_backend_and_model(self) -> None:
+        from maai_sds.gui.engine_choices import TTS_ENGINE_CHOICES
+
+        rows = {c.label: dict(c.subs) for c in TTS_ENGINE_CHOICES if "Yomi" in c.label}
+        self.assertEqual(rows["Irodori-TTS v4.1 Small MF Yomi・読み改善（speech.cpp）"],
+                         {"irodori_backend_combo": "speechcpp", "irodori_speechcpp_model_combo": "yomi-mf"})
+        self.assertEqual(rows["Irodori-TTS v4.1 Small MF Yomi・読み改善（audio.cpp）"],
+                         {"irodori_backend_combo": "audiocpp", "irodori_audiocpp_model_combo": "v4.1-small-mf-yomi"})
+
+
+@unittest.skipIf(QApplication is None, "PySide6 is not installed")
+class IrodoriBackendBoxesTest(unittest.TestCase):
+    """Irodori の設定欄は、選んでいる動かし方（speech.cpp / audio.cpp / PyTorch）の枠だけを見せる。"""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_only_the_selected_backend_box_is_shown(self) -> None:
+        import tempfile
+        from unittest import mock
+
+        import maai_sds.gui.controller as controller_module
+        from maai_sds.gui.controller import MMDAgentController
+        from maai_sds.ipc.process_service import DialogOrchestratorProcessService
+
+        class _NoDevices:
+            @staticmethod
+            def query_devices(*_a, **_k):
+                return []
+
+        env = {k: v for k, v in os.environ.items() if k != "MAAI_SDS_CONTROLLER_CONFIG"}
+        with tempfile.TemporaryDirectory() as tmp,                 mock.patch.dict(os.environ, env, clear=True),                 mock.patch.object(MMDAgentController, "APP_CONFIG_PATH", Path(tmp) / "controller_config.json"),                 mock.patch.object(DialogOrchestratorProcessService, "start", lambda *_a, **_k: None),                 mock.patch.object(controller_module, "sd", _NoDevices()):
+            ctrl = MMDAgentController()
+            try:
+                boxes = ctrl.irodori_backend_boxes
+                for backend in ("speechcpp", "audiocpp", "pytorch"):
+                    ctrl.irodori_backend_combo.setCurrentIndex(ctrl.irodori_backend_combo.findData(backend))
+                    self.assertEqual({k for k, b in boxes.items() if not b.isHidden()}, {backend})
+                # 動かし方ごとの欄はそれぞれの枠に入っている（混ざっていない）
+                self.assertIs(ctrl.irodori_audiocpp_steps_edit.parentWidget(), boxes["audiocpp"])
+                self.assertIs(ctrl.irodori_speechcpp_device_combo.parentWidget(), boxes["speechcpp"])
+                self.assertIs(ctrl.irodori_checkpoint_edit.parentWidget(), boxes["pytorch"])
+            finally:
+                ctrl.close()
+                ctrl.deleteLater()
+                self.app.processEvents()
+
+
 class ManifestTest(unittest.TestCase):
     def test_web_gets_the_same_rows_and_hides_the_linked_fields(self) -> None:
         manifest = json.loads((_REPO / "src/maai_sds/web/ui_manifest.json").read_text(encoding="utf-8"))

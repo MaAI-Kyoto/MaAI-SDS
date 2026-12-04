@@ -844,6 +844,9 @@ def _build_initial_widgets(controller):
     controller.irodori_audiocpp_model_combo.addItem("Irodori-TTS 500M v3", "500m-v3")
     controller.irodori_audiocpp_model_combo.addItem("Irodori-TTS v4.1 Small MF（速い）", "v4.1-small-mf")
     controller.irodori_audiocpp_model_combo.addItem(
+        "Irodori-TTS v4.1 Small MF Yomi（漢字の読みが良い・初回に約1.4GB取得）", "v4.1-small-mf-yomi"
+    )
+    controller.irodori_audiocpp_model_combo.addItem(
         "Irodori-TTS 600M v3 VoiceDesign（声を文章で指定）", "600m-v3-voicedesign"
     )
     controller.irodori_audiocpp_model_combo.setToolTip(
@@ -2702,26 +2705,56 @@ def build_ui(controller) -> None:
     supertonic_box.setLayout(supertonic_form)
     controller.supertonic_settings_box = supertonic_box
 
+    # 共通の欄と、動かし方（speech.cpp / audio.cpp / PyTorch）ごとの枠に分ける。動かし方とモデルは
+    # TTS エンジンの一覧で選ぶ（隠した欄）ので、選んでいる動かし方の枠だけを見せる。
     irodori_form = QFormLayout()
     irodori_form.addRow("動かし方", controller.irodori_backend_combo)
-    irodori_form.addRow("モデル（audio.cpp）", controller.irodori_audiocpp_model_combo)
-    irodori_form.addRow("サーバーホスト（audio.cpp）", controller.irodori_audiocpp_host_edit)
-    irodori_form.addRow("サーバーポート（audio.cpp）", controller.irodori_audiocpp_port_edit)
-    irodori_form.addRow("生成ステップ数（audio.cpp・0＝モデルの既定）", controller.irodori_audiocpp_steps_edit)
-    irodori_form.addRow("モデル（speech.cpp）", controller.irodori_speechcpp_model_combo)
-    irodori_form.addRow("実行デバイス（speech.cpp）", controller.irodori_speechcpp_device_combo)
-    irodori_form.addRow("生成ステップ数（speech.cpp・既定＝4）", controller.irodori_speechcpp_steps_edit)
-    irodori_form.addRow("seed（speech.cpp / audio.cpp）", controller.irodori_seed_edit)
-    irodori_form.addRow("Irodori Python実行ファイル", controller.irodori_python_edit)
-    irodori_form.addRow("チェックポイント", controller.irodori_checkpoint_edit)
     irodori_reference_row = QHBoxLayout()
     irodori_reference_row.addWidget(controller.irodori_reference_audio_edit)
     irodori_reference_row.addWidget(controller.irodori_reference_audio_browse_btn)
     irodori_form.addRow("参照WAV（任意・クローニング）", irodori_reference_row)
-    irodori_form.addRow("生成ステップ数（PyTorch・既定＝16）", controller.irodori_steps_edit)
+    irodori_form.addRow("seed（speech.cpp / audio.cpp）", controller.irodori_seed_edit)
+
+    irodori_speechcpp_form = QFormLayout()
+    irodori_speechcpp_form.addRow("モデル", controller.irodori_speechcpp_model_combo)
+    irodori_speechcpp_form.addRow("実行デバイス", controller.irodori_speechcpp_device_combo)
+    irodori_speechcpp_form.addRow("生成ステップ数（既定＝4）", controller.irodori_speechcpp_steps_edit)
+    irodori_speechcpp_box = QGroupBox("Irodori（speech.cpp）")
+    irodori_speechcpp_box.setLayout(irodori_speechcpp_form)
+
+    irodori_audiocpp_form = QFormLayout()
+    irodori_audiocpp_form.addRow("モデル", controller.irodori_audiocpp_model_combo)
+    irodori_audiocpp_form.addRow("生成ステップ数（0＝モデルの既定）", controller.irodori_audiocpp_steps_edit)
+    irodori_audiocpp_form.addRow("サーバーホスト", controller.irodori_audiocpp_host_edit)
+    irodori_audiocpp_form.addRow("サーバーポート", controller.irodori_audiocpp_port_edit)
+    irodori_audiocpp_box = QGroupBox("Irodori（audio.cpp）")
+    irodori_audiocpp_box.setLayout(irodori_audiocpp_form)
+
+    irodori_pytorch_form = QFormLayout()
+    irodori_pytorch_form.addRow("Irodori Python実行ファイル", controller.irodori_python_edit)
+    irodori_pytorch_form.addRow("チェックポイント", controller.irodori_checkpoint_edit)
+    irodori_pytorch_form.addRow("生成ステップ数（既定＝16）", controller.irodori_steps_edit)
+    irodori_pytorch_box = QGroupBox("Irodori（PyTorch・専用の環境）")
+    irodori_pytorch_box.setLayout(irodori_pytorch_form)
+
+    irodori_layout = QVBoxLayout()
+    irodori_layout.addLayout(irodori_form)
+    for _box in (irodori_speechcpp_box, irodori_audiocpp_box, irodori_pytorch_box):
+        irodori_layout.addWidget(_box)
     irodori_box = QGroupBox("Irodori v4設定")
-    irodori_box.setLayout(irodori_form)
+    irodori_box.setLayout(irodori_layout)
     controller.irodori_settings_box = irodori_box
+    controller.irodori_backend_boxes = {
+        "speechcpp": irodori_speechcpp_box, "audiocpp": irodori_audiocpp_box, "pytorch": irodori_pytorch_box,
+    }
+
+    def _sync_irodori_backend_boxes() -> None:
+        backend = str(controller.irodori_backend_combo.currentData() or "speechcpp")
+        for key, box in controller.irodori_backend_boxes.items():
+            box.setVisible(key == backend)
+
+    controller.irodori_backend_combo.currentIndexChanged.connect(lambda _i: _sync_irodori_backend_boxes())
+    _sync_irodori_backend_boxes()
 
     tsukasa_form = QFormLayout()
     tsukasa_form.addRow("モデルルート", controller.tsukasa_root_edit)

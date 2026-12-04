@@ -207,6 +207,36 @@ class IrodoriAudioCppStepsTest(unittest.TestCase):
             self.assertEqual(_FakeAudioCpp.bodies[-1]["options"], {"instruct": "低い声", "num_inference_steps": 8})
 
 
+class IrodoriAudioCppYomiTest(unittest.TestCase):
+    def test_yomi_is_fetched_once_at_the_pinned_revision(self) -> None:
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+
+        from maai_sds.tts import engines_audiocpp as ea
+
+        spec = ea.IRODORI_AUDIOCPP_MODELS["v4.1-small-mf-yomi"]
+        self.assertEqual(len(spec["hf_revision"]), 40)
+        with tempfile.TemporaryDirectory() as tmp, _Server() as srv:
+            target = Path(tmp) / "Irodori-TTS-v4.1-Small-MF-Yomi-GGUF" / spec["hf_file"]
+            calls = []
+
+            def fake_download(**kw):
+                calls.append(kw)
+                p = Path(kw["local_dir"]) / kw["filename"]
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(b"gguf")
+                return str(p)
+
+            with mock.patch.object(ea._paths, "resolve_under_repo", lambda _p: target),                     mock.patch("huggingface_hub.hf_hub_download", side_effect=fake_download):
+                for _ in range(2):
+                    eng = ea.IrodoriAudioCppEngine({"audiocpp_port": srv.port, "audiocpp_model": "v4.1-small-mf-yomi"})
+                    eng.load()
+            self.assertEqual(len(calls), 1)  # 2 回目は手元のファイルを使う
+            self.assertEqual((calls[0]["repo_id"], calls[0]["revision"]), (spec["hf_repo"], spec["hf_revision"]))
+            self.assertEqual(_FakeAudioCpp.bodies[-1]["model"], "irodori-tts-v4.1-small-mf-yomi")
+
+
 class IrodoriVoiceFallbackTest(unittest.TestCase):
     def test_voicevox_speaker_id_is_not_used_as_a_caption(self) -> None:
         from maai_sds.dialog import settings as vds

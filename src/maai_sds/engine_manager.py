@@ -173,8 +173,9 @@ _ENGINE_DEFINITIONS = (
             "audio.cpp/models/Irodori-TTS-500M-v3-GGUF/irodori-tts-500m-v3-q8_0.gguf",
             "audio.cpp/models/Irodori-TTS-600M-v3-VoiceDesign-GGUF/irodori-tts-600m-v3-voicedesign-q8_0.gguf",
             "audio.cpp/models/Irodori-TTS-v4-Small-GGUF/irodori-tts-v4.1-small-mf-q8_0.gguf",
+            "audio.cpp/models/Irodori-TTS-v4.1-Small-MF-Yomi-GGUF/irodori-tts-v4.1-small-mf-yomi-q8_0.gguf",
         ),
-        download_gb=3.8,
+        download_gb=5.2,
         shared_runtime="audiocpp",
     ),
     EngineInfo(

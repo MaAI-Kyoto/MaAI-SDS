@@ -27,6 +27,16 @@ IRODORI_AUDIOCPP_MODELS: dict[str, dict[str, str]] = {
     # 設定値 → audio.cpp のモデル id と GGUF。id は docker/audiocpp-server.json と同じにする（Docker では
     # compose の audiocpp サービスを共有するため）。
     # v4.1 Small MF（MeanFlow）は少ない手数で作るので速い。audio.cpp の置き場では v4 Small のフォルダーに入っている
+    # Yomi-MF：v4.1 Small MF の文章側を Yomi（takuma104）のものに替え、漢字の読みを良くしたもの（速さは同じ）。
+    # audio.cpp の置き場には無いので、無ければ Hugging Face の固定した版から取る
+    "v4.1-small-mf-yomi": {
+        "id": "irodori-tts-v4.1-small-mf-yomi",
+        "path": "audio.cpp/models/Irodori-TTS-v4.1-Small-MF-Yomi-GGUF/irodori-tts-v4.1-small-mf-yomi-q8_0.gguf",
+        "label": "Irodori-TTS v4.1 Small MF Yomi（漢字の読みが良い）",
+        "hf_repo": "kazu44ttaka/Irodori-TTS-v4.1-Small-MF-Yomi-GGUF",
+        "hf_file": "irodori-tts-v4.1-small-mf-yomi-q8_0.gguf",
+        "hf_revision": "a5cb7a064a774ccb3f540471926b3a4e31bc7041",
+    },
     "v4.1-small-mf": {
         "id": "irodori-tts-v4.1-small-mf",
         "path": "audio.cpp/models/Irodori-TTS-v4-Small-GGUF/irodori-tts-v4.1-small-mf-q8_0.gguf",
@@ -160,6 +170,7 @@ class IrodoriAudioCppEngine(_AudioCppStreamingEngine):
     def __init__(self, cfg: dict[str, Any]) -> None:
         key = str(cfg.get("audiocpp_model", "500m-v3") or "500m-v3").strip()
         spec = IRODORI_AUDIOCPP_MODELS.get(key) or IRODORI_AUDIOCPP_MODELS["500m-v3"]
+        self._hf_spec = spec if (spec.get("hf_repo") and not cfg.get("audiocpp_model_path")) else None
         super().__init__(
             cfg,
             model_id=spec["id"],
@@ -176,6 +187,18 @@ class IrodoriAudioCppEngine(_AudioCppStreamingEngine):
         if ref and not Path(ref).is_absolute():
             ref = str(_paths.resolve_under_repo(ref))
         self.reference_audio = ref
+
+    def load(self) -> None:
+        # Hugging Face に置いたモデル（Yomi-MF）は、手元に無ければ先に取ってくる
+        if self._hf_spec is not None and not Path(self.model_path).is_file():
+            from huggingface_hub import hf_hub_download
+
+            _log(f"[{self.name}] {self._hf_spec['label']}（約 1.4 GB）を {self._hf_spec['hf_repo']} から取ってきます")
+            hf_hub_download(
+                repo_id=self._hf_spec["hf_repo"], filename=self._hf_spec["hf_file"],
+                revision=self._hf_spec["hf_revision"], local_dir=str(Path(self.model_path).parent),
+            )
+        super().load()
 
     def _caption(self, req: dict[str, Any]) -> str:
         return str(req.get("voice", "") or "").strip() or self.default_caption

@@ -822,6 +822,8 @@ invoke_irodori_audiocpp_gguf() {
     get_audiocpp_model_file "${base}/Irodori-TTS-500M-v3-GGUF/irodori-tts-500m-v3-q8_0.gguf"         "audio.cpp/models/Irodori-TTS-500M-v3-GGUF/irodori-tts-500m-v3-q8_0.gguf"
     get_audiocpp_model_file "${base}/Irodori-TTS-600M-v3-VoiceDesign-GGUF/irodori-tts-600m-v3-voicedesign-q8_0.gguf"         "audio.cpp/models/Irodori-TTS-600M-v3-VoiceDesign-GGUF/irodori-tts-600m-v3-voicedesign-q8_0.gguf"
     get_audiocpp_model_file "${base}/Irodori-TTS-v4-Small-GGUF/irodori-tts-v4.1-small-mf-q8_0.gguf"         "audio.cpp/models/Irodori-TTS-v4-Small-GGUF/irodori-tts-v4.1-small-mf-q8_0.gguf"
+    # Yomi-MF（漢字の読みを良くしたもの）。版を固定する
+    get_audiocpp_model_file "https://huggingface.co/kazu44ttaka/Irodori-TTS-v4.1-Small-MF-Yomi-GGUF/resolve/a5cb7a064a774ccb3f540471926b3a4e31bc7041/irodori-tts-v4.1-small-mf-yomi-q8_0.gguf"         "audio.cpp/models/Irodori-TTS-v4.1-Small-MF-Yomi-GGUF/irodori-tts-v4.1-small-mf-yomi-q8_0.gguf"
 }
 
 invoke_verify_assets() {

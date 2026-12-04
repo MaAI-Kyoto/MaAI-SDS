@@ -34,6 +34,7 @@ class EngineChoice:
 _SPEECHCPP = "asr_speechcpp_model_combo"
 _IRODORI_BACKEND = "irodori_backend_combo"
 _IRODORI_AUDIOCPP_MODEL = "irodori_audiocpp_model_combo"
+_IRODORI_SPEECHCPP_MODEL = "irodori_speechcpp_model_combo"
 
 
 def _grouped(groups: tuple[tuple[str, tuple[EngineChoice, ...]], ...]) -> tuple[EngineChoice, ...]:
@@ -78,13 +79,18 @@ TTS_ENGINE_CHOICES: tuple[EngineChoice, ...] = _grouped((
         EngineChoice("VOICEVOX（VOICEVOX Core）", "VOICEVOX-Core"),
     )),
     ("speech.cpp", (
-        EngineChoice("Irodori-TTS v4.1 Small MF（speech.cpp）", "Irodori-v4", ((_IRODORI_BACKEND, "speechcpp"),)),
+        EngineChoice("Irodori-TTS v4.1 Small MF（speech.cpp）", "Irodori-v4",
+                     ((_IRODORI_BACKEND, "speechcpp"), (_IRODORI_SPEECHCPP_MODEL, "irodori-tts-mf:q8_0"))),
+        EngineChoice("Irodori-TTS v4.1 Small MF Yomi・読み改善（speech.cpp）", "Irodori-v4",
+                     ((_IRODORI_BACKEND, "speechcpp"), (_IRODORI_SPEECHCPP_MODEL, "yomi-mf"))),
     )),
     ("audio.cpp", (
         EngineChoice("Irodori-TTS 500M v3（audio.cpp）", "Irodori-v4",
                      ((_IRODORI_BACKEND, "audiocpp"), (_IRODORI_AUDIOCPP_MODEL, "500m-v3"))),
         EngineChoice("Irodori-TTS v4.1 Small MF（audio.cpp）", "Irodori-v4",
                      ((_IRODORI_BACKEND, "audiocpp"), (_IRODORI_AUDIOCPP_MODEL, "v4.1-small-mf"))),
+        EngineChoice("Irodori-TTS v4.1 Small MF Yomi・読み改善（audio.cpp）", "Irodori-v4",
+                     ((_IRODORI_BACKEND, "audiocpp"), (_IRODORI_AUDIOCPP_MODEL, "v4.1-small-mf-yomi"))),
         EngineChoice("Irodori-TTS 600M v3 VoiceDesign（audio.cpp）", "Irodori-v4",
                      ((_IRODORI_BACKEND, "audiocpp"), (_IRODORI_AUDIOCPP_MODEL, "600m-v3-voicedesign"))),
         EngineChoice("Qwen3-TTS 1.7B CustomVoice（audio.cpp）", "Qwen3-TTS-CPP"),
