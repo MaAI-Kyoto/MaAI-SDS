@@ -163,6 +163,8 @@ final/
 testwav/
 # 音声・動画・アノテーション（被験者データを誤コミットしないよう拡張子でも弾く）
 *.wav
+# Irodori の既定の声（参照 WAV）。Irodori で作った実在しない人の声なので追跡する
+!assets/voices/irodori_default_voice.wav
 *.mp3
 *.flac
 *.mp4

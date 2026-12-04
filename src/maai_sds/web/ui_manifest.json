@@ -4302,7 +4302,7 @@
                   "attr": "irodori_reference_audio_edit",
                   "config_key": "irodori_reference_audio",
                   "scope": "app",
-                  "tooltip": null,
+                  "tooltip": "この声を真似て読み上げます。Irodori は参照WAVが無いと文ごとに声が大きく変わるので、空欄で声の説明文も既定のままなら、同封の声（assets/voices/irodori_default_voice.wav。Irodoriで作った実在しない人の声）を使います。説明文を書いたときは説明文で声を決めます。",
                   "kind": "line",
                   "value": "",
                   "password": false

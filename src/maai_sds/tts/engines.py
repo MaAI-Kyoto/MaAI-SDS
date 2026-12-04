@@ -1189,7 +1189,7 @@ class IrodoriTTSEngine:
     def __init__(self, cfg: dict[str, Any]) -> None:
         self.checkpoint = str(cfg.get("checkpoint", "Aratako/Irodori-TTS-v4.1-Small"))
         self.default_caption = str(cfg.get("voice", "明るく自然な日本語の声"))
-        self.reference_audio = str(cfg.get("reference_audio", "")).strip()
+        self.reference_audio = _paths.irodori_reference_audio(cfg)
         self.steps = max(1, min(int(cfg.get("steps", 4)), 40))
         self.irodori_python = str(cfg.get("irodori_python", ".venv_irodori/Scripts/python.exe"))
         self._client: DedicatedVenvTTSClient | None = None
@@ -1365,7 +1365,7 @@ class IrodoriSpeechCppEngine:
         self.steps = max(1, min(int(cfg.get("speechcpp_steps", 4) or 4), 40))
         self.seed = int(cfg.get("seed", 1) or 0)
         self.default_caption = str(cfg.get("voice", "") or "").strip()
-        self.reference_audio = str(cfg.get("reference_audio", "") or "").strip()
+        self.reference_audio = _paths.irodori_reference_audio(cfg)
         self.exe = str(cfg.get("speechcpp_exe", "") or "").strip()
         self._worker: speechcpp.SpeechCppWorker | None = None
         self._voice = "none"

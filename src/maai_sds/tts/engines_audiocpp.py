@@ -169,7 +169,7 @@ class IrodoriAudioCppEngine(_AudioCppStreamingEngine):
         self.uses_caption = bool(spec.get("caption"))
         self.seed = int(cfg.get("seed", 1) or 0)
         self.default_caption = str(cfg.get("voice", "") or "").strip()
-        raw_ref = str(cfg.get("reference_audio", "") or "").strip()
+        raw_ref = _paths.irodori_reference_audio(cfg)
         ref = _paths.resolve_docker_local_file(raw_ref) if raw_ref else ""
         if ref and not Path(ref).is_absolute():
             ref = str(_paths.resolve_under_repo(ref))

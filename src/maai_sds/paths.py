@@ -293,6 +293,26 @@ def host_uploads_dir() -> Path:
     return REPO_ROOT / "host_uploads"
 
 
+# Irodori の既定の声（参照 WAV）。Irodori 600M VoiceDesign で作った、実在しない人の声
+IRODORI_DEFAULT_VOICE = "assets/voices/irodori_default_voice.wav"
+
+
+def irodori_reference_audio(cfg: dict) -> str:
+    """Irodori の参照 WAV。指定が無く、既定の声を使う設定（default_reference_audio）なら同封の声の絶対パス。
+
+    Irodori は参照 WAV が無いと、seed を固定しても文ごとに声が大きく変わる（男性と女性くらい）ので、
+    何も指定しないときは同封の声で揃える。パスはエンジンのプロセスの側で解決する（Docker でも同じ）。
+    """
+    ref = str(cfg.get("reference_audio", "") or "").strip()
+    if ref:
+        return ref
+    default = str(cfg.get("default_reference_audio", "") or "").strip()
+    if not default:
+        return ""
+    path = resolve_under_repo(default)
+    return str(path) if path.is_file() else ""
+
+
 def resolve_docker_local_file(raw: str) -> str:
     """コンテナから読めない Windows 絶対パスを空にする。同名が host_uploads にあればそれを使う。"""
     text = str(raw or "").strip()

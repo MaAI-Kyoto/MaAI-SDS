@@ -824,6 +824,12 @@ def _build_initial_widgets(controller):
     controller.irodori_python_edit = QLineEdit(".venv_irodori/Scripts/python.exe")
     controller.irodori_checkpoint_edit = QLineEdit("Aratako/Irodori-TTS-v4.1-Small")
     controller.irodori_reference_audio_edit = QLineEdit("")
+    controller.irodori_reference_audio_edit.setPlaceholderText("空欄＝同封の声（説明文が既定のとき）")
+    controller.irodori_reference_audio_edit.setToolTip(
+        "この声を真似て読み上げます。Irodori は参照WAVが無いと文ごとに声が大きく変わるので、"
+        "空欄で声の説明文も既定のままなら、同封の声（assets/voices/irodori_default_voice.wav。"
+        "Irodoriで作った実在しない人の声）を使います。説明文を書いたときは説明文で声を決めます。"
+    )
     controller.irodori_steps_edit = QLineEdit("16")
     controller.irodori_backend_combo = QComboBox()
     controller.irodori_backend_combo.addItem("speech.cpp（速い・専用の環境が要らない）", "speechcpp")

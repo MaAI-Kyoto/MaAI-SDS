@@ -105,7 +105,8 @@ GUI には PySide6（LGPL-3.0）を使用しており、PyQt6（GPL）は使用�
 | Kokoro 系 | hexgrad/Kokoro-82M | Apache-2.0（音素化に GPL の espeak-ng を使用。上記を参照） |
 | Qwen3-TTS | Qwen/Qwen3-TTS-12Hz-*-CustomVoice | Apache-2.0 |
 | Irodori-TTS | Aratako/Irodori-TTS-v4.1-Small、v4.1-Small-MF（GGUF は sakasegawa/Irodori-TTS-v4.1-Small-MF-GGUF） | MIT |
-| Irodori-TTS（audio.cpp 版） | Aratako/Irodori-TTS-500M-v3、Aratako/Irodori-TTS-600M-v3-VoiceDesign（GGUF は audio-cpp/audio.cpp-gguf） | MIT（どちらもモデルカードの表記。2026-11-22 確認） |
+| Irodori-TTS（audio.cpp 版） | Aratako/Irodori-TTS-500M-v3、Aratako/Irodori-TTS-v4.1-Small-MF、Aratako/Irodori-TTS-600M-v3-VoiceDesign（GGUF は audio-cpp/audio.cpp-gguf） | MIT（どれもモデルカードの表記。2026-11-22・12-04 確認） |
+| Irodori の既定の声（`assets/voices/irodori_default_voice.wav`） | Aratako/Irodori-TTS-600M-v3-VoiceDesign で、参照音声なしに声の説明文「明るく元気な若い女性の声で、はきはきと話す」（seed 3）から作った合成音声。実在の人の声の録音・クローンではない | モデルは MIT。モデルカードの倫理上の制限（本人の同意なく実在の人の声を真似ない・人を欺く音声を作らない）に従って使う |
 | LFM2.5-Audio | LiquidAI/LFM2.5-Audio-1.5B-JP（GGUF は LiquidAI/LFM2.5-Audio-1.5B-JP-GGUF） | **LFM Open License v1.0（年商 1000 万米ドル以上の法人は商用利用不可）**。非商用・研究目的の利用と、年商がそれ未満の商用利用は可 |
 | Tsukasa | Respair/Tsukasa_Speech | **CC BY-NC 4.0（非商用）** |
 | Supertonic-3 | Supertone/supertonic-3（GGUF は audio-cpp/audio.cpp-gguf） | BigScience Open RAIL-M（用途の制限あり。推論コードは MIT） |

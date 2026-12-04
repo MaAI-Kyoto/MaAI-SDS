@@ -150,6 +150,41 @@ class AudioCppEngineTest(unittest.TestCase):
             self.assertEqual(_FakeAudioCpp.bodies[-1]["model"], "irodori-tts-500m-v3")
 
 
+class IrodoriDefaultVoiceTest(unittest.TestCase):
+    """参照 WAV が空で説明文も既定なら、同封の声で読む（参照なしだと文ごとに声が大きく変わる）。"""
+
+    def test_default_voice_only_without_reference_and_caption(self) -> None:
+        from maai_sds import paths as _paths
+        from maai_sds.dialog import settings as vds
+
+        build = lambda cfg: vds.build_tts_worker_config(cfg, "Irodori-v4")  # noqa: E731
+        self.assertEqual(build({})["default_reference_audio"], _paths.IRODORI_DEFAULT_VOICE)
+        self.assertEqual(build({"tts_voice_irodori": "自然な日本語の声"})["default_reference_audio"],
+                         _paths.IRODORI_DEFAULT_VOICE)
+        self.assertEqual(build({"tts_voice_irodori": "低く落ち着いた男性の声"})["default_reference_audio"], "")
+        self.assertEqual(build({"irodori_reference_audio": "me.wav"})["default_reference_audio"], "")
+        # 同封の声は実際にリポジトリにあり、エンジンの側で絶対パスになる
+        resolved = _paths.irodori_reference_audio({"default_reference_audio": _paths.IRODORI_DEFAULT_VOICE})
+        self.assertTrue(resolved and _paths.Path(resolved).is_file(), resolved)
+        self.assertEqual(_paths.irodori_reference_audio({"reference_audio": "me.wav",
+                                                         "default_reference_audio": _paths.IRODORI_DEFAULT_VOICE}),
+                         "me.wav")
+        self.assertEqual(_paths.irodori_reference_audio({}), "")
+
+    def test_audiocpp_engine_sends_the_default_voice(self) -> None:
+        from maai_sds import paths as _paths
+
+        with _Server() as srv:
+            eng = IrodoriAudioCppEngine({"audiocpp_port": srv.port, "audiocpp_model": "600m-v3-voicedesign",
+                                         "audiocpp_model_path": ".", "voice": "明るく自然な日本語の声",
+                                         "default_reference_audio": _paths.IRODORI_DEFAULT_VOICE})
+            eng.load()
+            eng.synthesize({"text": "あ"})
+            body = _FakeAudioCpp.bodies[-1]
+            self.assertTrue(body["voice_ref"].endswith("irodori_default_voice.wav"))
+            self.assertNotIn("options", body)  # 参照 WAV があれば説明文は使わない
+
+
 class IrodoriVoiceFallbackTest(unittest.TestCase):
     def test_voicevox_speaker_id_is_not_used_as_a_caption(self) -> None:
         from maai_sds.dialog import settings as vds

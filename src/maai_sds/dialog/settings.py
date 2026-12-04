@@ -411,6 +411,10 @@ def build_tts_inputs(
 
 # ----- 各ワーカー設定 ----------------------------------------------------------
 
+# Irodori の声の説明文の既定（いまと以前の既定）。これらのままなら、説明文は書いていないとみなす
+_IRODORI_DEFAULT_CAPTIONS = frozenset({"", "明るく自然な日本語の声", "自然な日本語の声"})
+
+
 def build_tts_worker_config(cfg: dict, engine: str) -> dict[str, object]:
     """`controller.py:_build_tts_worker_config` 相当。"""
     engine = normalize_tts_engine(engine)
@@ -543,6 +547,13 @@ def build_tts_worker_config(cfg: dict, engine: str) -> dict[str, object]:
             or "Aratako/Irodori-TTS-v4.1-Small",
             "voice": _tts_voice_for_engine(cfg, engine, "明るく自然な日本語の声"),
             "reference_audio": cfg_str(cfg, "irodori_reference_audio", ""),
+            # 参照 WAV が空で、声の説明文も既定のままなら、同封の声で揃える（説明文を書いた人はそちらを使う）
+            "default_reference_audio": (
+                _paths.IRODORI_DEFAULT_VOICE
+                if not cfg_str(cfg, "irodori_reference_audio", "").strip()
+                and _tts_voice_for_engine(cfg, engine, "").strip() in _IRODORI_DEFAULT_CAPTIONS
+                else ""
+            ),
             "steps": int(_clamp(cfg_int(cfg, "irodori_steps", 16), 1, 40)),
         }
     if engine == "Tsukasa":
