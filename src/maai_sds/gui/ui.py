@@ -836,6 +836,7 @@ def _build_initial_widgets(controller):
     )
     controller.irodori_audiocpp_model_combo = QComboBox()
     controller.irodori_audiocpp_model_combo.addItem("Irodori-TTS 500M v3", "500m-v3")
+    controller.irodori_audiocpp_model_combo.addItem("Irodori-TTS v4.1 Small MF（速い）", "v4.1-small-mf")
     controller.irodori_audiocpp_model_combo.addItem(
         "Irodori-TTS 600M v3 VoiceDesign（声を文章で指定）", "600m-v3-voicedesign"
     )

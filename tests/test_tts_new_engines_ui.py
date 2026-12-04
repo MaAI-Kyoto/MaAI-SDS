@@ -103,7 +103,7 @@ class IrodoriAudioCppSettingsTest(unittest.TestCase):
         self.assertIn("irodori_audiocpp_port", APP_CONFIG_FIELD_BY_KEY)
         self.assertEqual(_combo_values("irodori_backend_combo"), ["speechcpp", "audiocpp", "pytorch"])
         self.assertEqual(
-            _combo_values("irodori_audiocpp_model_combo"), ["500m-v3", "600m-v3-voicedesign"]
+            _combo_values("irodori_audiocpp_model_combo"), ["500m-v3", "v4.1-small-mf", "600m-v3-voicedesign"]
         )
 
 
@@ -116,7 +116,7 @@ class EngineManagerEntriesTest(unittest.TestCase):
         self.assertIsNone(lfm.extra)
         irodori = ids["tts-irodori-audiocpp"]
         self.assertEqual(irodori.setup_steps, ("AudioCppServer", "IrodoriAudioCppGguf"))
-        self.assertEqual(len(irodori.probe_paths), 3)
+        self.assertEqual(len(irodori.probe_paths), 4)  # サーバーと 3 つのモデル（500M v3・v4.1 Small MF・600M VoiceDesign）
 
 
 if __name__ == "__main__":

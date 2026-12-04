@@ -801,12 +801,14 @@ invoke_lfm2_audio_gguf() {
     done
 }
 
-# Irodori-TTS の audio.cpp 版（500M v3 と 600M v3 VoiceDesign）。
+# Irodori-TTS の audio.cpp 版（500M v3・速い v4.1 Small MF・600M v3 VoiceDesign）。
+# v4.1 Small MF は audio.cpp の置き場では v4 Small のフォルダーに入っている。
 invoke_irodori_audiocpp_gguf() {
-    step "Irodori-TTS 500M v3 / 600M v3 VoiceDesign GGUF（audio.cpp）"
+    step "Irodori-TTS 500M v3 / v4.1 Small MF / 600M v3 VoiceDesign GGUF（audio.cpp）"
     local base="https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/main"
     get_audiocpp_model_file "${base}/Irodori-TTS-500M-v3-GGUF/irodori-tts-500m-v3-q8_0.gguf"         "audio.cpp/models/Irodori-TTS-500M-v3-GGUF/irodori-tts-500m-v3-q8_0.gguf"
     get_audiocpp_model_file "${base}/Irodori-TTS-600M-v3-VoiceDesign-GGUF/irodori-tts-600m-v3-voicedesign-q8_0.gguf"         "audio.cpp/models/Irodori-TTS-600M-v3-VoiceDesign-GGUF/irodori-tts-600m-v3-voicedesign-q8_0.gguf"
+    get_audiocpp_model_file "${base}/Irodori-TTS-v4-Small-GGUF/irodori-tts-v4.1-small-mf-q8_0.gguf"         "audio.cpp/models/Irodori-TTS-v4-Small-GGUF/irodori-tts-v4.1-small-mf-q8_0.gguf"
 }
 
 invoke_verify_assets() {

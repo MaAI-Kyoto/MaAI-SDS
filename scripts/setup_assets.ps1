@@ -812,14 +812,17 @@ function Invoke-Lfm2AudioGguf {
     }
 }
 
-# Irodori-TTS の audio.cpp 版（500M v3 と、声を文章で指定する 600M v3 VoiceDesign。どちらも約 1.1〜1.3 GB）。
+# Irodori-TTS の audio.cpp 版（500M v3・速い v4.1 Small MF・声を文章で指定する 600M v3 VoiceDesign。どれも約 1.1〜1.4 GB）。
+# v4.1 Small MF は audio.cpp の置き場では v4 Small のフォルダーに入っている。
 function Invoke-IrodoriAudioCppGguf {
-    Write-Step "Irodori-TTS 500M v3 / 600M v3 VoiceDesign GGUF（audio.cpp）"
+    Write-Step "Irodori-TTS 500M v3 / v4.1 Small MF / 600M v3 VoiceDesign GGUF（audio.cpp）"
     $base = "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/main"
     Get-AudioCppModelFile "$base/Irodori-TTS-500M-v3-GGUF/irodori-tts-500m-v3-q8_0.gguf" `
         "audio.cpp\models\Irodori-TTS-500M-v3-GGUF\irodori-tts-500m-v3-q8_0.gguf"
     Get-AudioCppModelFile "$base/Irodori-TTS-600M-v3-VoiceDesign-GGUF/irodori-tts-600m-v3-voicedesign-q8_0.gguf" `
         "audio.cpp\models\Irodori-TTS-600M-v3-VoiceDesign-GGUF\irodori-tts-600m-v3-voicedesign-q8_0.gguf"
+    Get-AudioCppModelFile "$base/Irodori-TTS-v4-Small-GGUF/irodori-tts-v4.1-small-mf-q8_0.gguf" `
+        "audio.cpp\models\Irodori-TTS-v4-Small-GGUF\irodori-tts-v4.1-small-mf-q8_0.gguf"
 }
 
 function Invoke-SupertonicGguf([switch]$Nested) {

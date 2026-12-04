@@ -83,6 +83,8 @@ TTS_ENGINE_CHOICES: tuple[EngineChoice, ...] = _grouped((
     ("audio.cpp", (
         EngineChoice("Irodori-TTS 500M v3（audio.cpp）", "Irodori-v4",
                      ((_IRODORI_BACKEND, "audiocpp"), (_IRODORI_AUDIOCPP_MODEL, "500m-v3"))),
+        EngineChoice("Irodori-TTS v4.1 Small MF（audio.cpp）", "Irodori-v4",
+                     ((_IRODORI_BACKEND, "audiocpp"), (_IRODORI_AUDIOCPP_MODEL, "v4.1-small-mf"))),
         EngineChoice("Irodori-TTS 600M v3 VoiceDesign（audio.cpp）", "Irodori-v4",
                      ((_IRODORI_BACKEND, "audiocpp"), (_IRODORI_AUDIOCPP_MODEL, "600m-v3-voicedesign"))),
         EngineChoice("Qwen3-TTS 1.7B CustomVoice（audio.cpp）", "Qwen3-TTS-CPP"),

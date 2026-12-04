@@ -26,6 +26,12 @@ LFM2_MODEL_DIR = "audio.cpp/models/LFM2.5-Audio-1.5B-JP-GGUF"
 IRODORI_AUDIOCPP_MODELS: dict[str, dict[str, str]] = {
     # 設定値 → audio.cpp のモデル id と GGUF。id は docker/audiocpp-server.json と同じにする（Docker では
     # compose の audiocpp サービスを共有するため）。
+    # v4.1 Small MF（MeanFlow）は少ない手数で作るので速い。audio.cpp の置き場では v4 Small のフォルダーに入っている
+    "v4.1-small-mf": {
+        "id": "irodori-tts-v4.1-small-mf",
+        "path": "audio.cpp/models/Irodori-TTS-v4-Small-GGUF/irodori-tts-v4.1-small-mf-q8_0.gguf",
+        "label": "Irodori-TTS v4.1 Small MF（速い）",
+    },
     "500m-v3": {
         "id": "irodori-tts-500m-v3",
         "path": "audio.cpp/models/Irodori-TTS-500M-v3-GGUF/irodori-tts-500m-v3-q8_0.gguf",

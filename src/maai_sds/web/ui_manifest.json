@@ -2958,6 +2958,22 @@
                       ]
                     },
                     {
+                      "value": "Irodori-v4::irodori_backend_combo=audiocpp&irodori_audiocpp_model_combo=v4.1-small-mf",
+                      "label": "Irodori-TTS v4.1 Small MF（audio.cpp）",
+                      "group": "audio.cpp",
+                      "engine": "Irodori-v4",
+                      "subs": [
+                        {
+                          "config_key": "irodori_backend",
+                          "value": "audiocpp"
+                        },
+                        {
+                          "config_key": "irodori_audiocpp_model",
+                          "value": "v4.1-small-mf"
+                        }
+                      ]
+                    },
+                    {
                       "value": "Irodori-v4::irodori_backend_combo=audiocpp&irodori_audiocpp_model_combo=600m-v3-voicedesign",
                       "label": "Irodori-TTS 600M v3 VoiceDesign（audio.cpp）",
                       "group": "audio.cpp",
@@ -4140,6 +4156,10 @@
                     {
                       "value": "500m-v3",
                       "label": "Irodori-TTS 500M v3"
+                    },
+                    {
+                      "value": "v4.1-small-mf",
+                      "label": "Irodori-TTS v4.1 Small MF（速い）"
                     },
                     {
                       "value": "600m-v3-voicedesign",

@@ -154,7 +154,7 @@ _ENGINE_DEFINITIONS = (
         probe_paths=("vendor/speechcpp/speech.exe", "speechcpp_models/sakasegawa--Irodori-TTS-v4.1-Small-MF-GGUF"),
         download_gb=1.2,
     ),
-    # Irodori-TTS の audio.cpp 版（500M v3 / 600M v3 VoiceDesign。irodori_backend = audiocpp）。
+    # Irodori-TTS の audio.cpp 版（500M v3 / v4.1 Small MF / 600M v3 VoiceDesign。irodori_backend = audiocpp）。
     EngineInfo(
         "tts-irodori-audiocpp", "Irodori（audio.cpp）", None, None,
         setup_steps=("AudioCppServer", "IrodoriAudioCppGguf"),
@@ -162,8 +162,9 @@ _ENGINE_DEFINITIONS = (
             "audio.cpp/build/windows-cuda-release/bin/audiocpp_server.exe",
             "audio.cpp/models/Irodori-TTS-500M-v3-GGUF/irodori-tts-500m-v3-q8_0.gguf",
             "audio.cpp/models/Irodori-TTS-600M-v3-VoiceDesign-GGUF/irodori-tts-600m-v3-voicedesign-q8_0.gguf",
+            "audio.cpp/models/Irodori-TTS-v4-Small-GGUF/irodori-tts-v4.1-small-mf-q8_0.gguf",
         ),
-        download_gb=2.4,
+        download_gb=3.8,
         shared_runtime="audiocpp",
     ),
     EngineInfo(

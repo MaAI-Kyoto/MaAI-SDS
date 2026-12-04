@@ -35,6 +35,13 @@
       "mode": "streaming"
     },
     {
+      "id": "irodori-tts-v4.1-small-mf",
+      "family": "irodori_tts",
+      "path": "/models/Irodori-TTS-v4-Small-GGUF/irodori-tts-v4.1-small-mf-q8_0.gguf",
+      "task": "tts",
+      "mode": "streaming"
+    },
+    {
       "id": "irodori-tts-600m-v3-voicedesign",
       "family": "irodori_tts",
       "path": "/models/Irodori-TTS-600M-v3-VoiceDesign-GGUF/irodori-tts-600m-v3-voicedesign-q8_0.gguf",

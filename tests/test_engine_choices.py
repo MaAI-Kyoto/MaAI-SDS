@@ -66,7 +66,7 @@ class ComboTest(unittest.TestCase):
         for v in ("speechcpp", "audiocpp", "pytorch"):
             backend.addItem(v, v)
         model = QComboBox()
-        for v in ("500m-v3", "600m-v3-voicedesign"):
+        for v in ("500m-v3", "v4.1-small-mf", "600m-v3-voicedesign"):
             model.addItem(v, v)
         ctrl = SimpleNamespace(irodori_backend_combo=backend, irodori_audiocpp_model_combo=model)
         ctrl.tts_engine_combo = EngineChoiceCombo(ctrl, TTS_ENGINE_CHOICES)
@@ -127,7 +127,9 @@ class ComboTest(unittest.TestCase):
         combo.setCurrentText("Irodori-v4")
         ctrl.irodori_backend_combo.setCurrentIndex(ctrl.irodori_backend_combo.findData("audiocpp"))
         self.assertEqual(combo.current_label(), "Irodori-TTS 500M v3（audio.cpp）")
-        ctrl.irodori_audiocpp_model_combo.setCurrentIndex(1)
+        ctrl.irodori_audiocpp_model_combo.setCurrentIndex(ctrl.irodori_audiocpp_model_combo.findData("v4.1-small-mf"))
+        self.assertEqual(combo.current_label(), "Irodori-TTS v4.1 Small MF（audio.cpp）")
+        ctrl.irodori_audiocpp_model_combo.setCurrentIndex(ctrl.irodori_audiocpp_model_combo.findData("600m-v3-voicedesign"))
         self.assertEqual(combo.current_label(), "Irodori-TTS 600M v3 VoiceDesign（audio.cpp）")
 
 
