@@ -161,6 +161,21 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(out["input_mode"], "tts")
         self.assertFalse(out["wav_local_playback"])
 
+    def test_numeric_voice_is_not_sent_to_a_named_voice_engine(self) -> None:
+        """Kokoro などは話者を名前で指定する。番号が入っていたら使わず、システムの話者で読み上げる。"""
+        cfg = {"audio_input_mode": "tts", "user_tts_engine": "Kokoro-RealtimeTTS", "user_tts_voice": "0",
+               "tts_voice_kokoro_realtimetts": "jf_alpha"}
+        spec = vds.build_user_tts_spec(cfg)
+        self.assertEqual(spec["inputs"]["voice"], "jf_alpha")
+        self.assertIn("「0」", spec["note"])
+        spec = vds.build_user_tts_spec({**cfg, "user_tts_voice": "jm_kumo"})
+        self.assertEqual(spec["inputs"]["voice"], "jm_kumo")
+        self.assertEqual(spec["note"], "")
+        # VOICEVOX Core は番号で指定する
+        spec = vds.build_user_tts_spec({**cfg, "user_tts_engine": "VOICEVOX-Core", "user_tts_voice": "3"})
+        self.assertEqual((spec["inputs"]["voice"], spec["note"]), ("3", ""))
+        self.assertEqual(set(vds.USER_TTS_VOICE_HINTS), set(vds.USER_TTS_ENGINES) - {"Tsukasa", "LFM2.5-Audio"})
+
     def test_engine_list_matches_the_tts_worker(self) -> None:
         from maai_sds.tts.worker import ENGINE_FACTORIES
 

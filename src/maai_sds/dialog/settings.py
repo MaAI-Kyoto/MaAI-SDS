@@ -821,8 +821,26 @@ USER_TTS_ENGINES: tuple[str, ...] = (
 )
 
 
+# ユーザー役の話者の欄の書き方（エンジンごと）。欄の薄字の例に出す
+USER_TTS_VOICE_HINTS: dict[str, str] = {
+    "VOICEVOX-Core": "スタイルID（例：3）。空欄＝システムの話者",
+    "AivisSpeech": "スタイルID。空欄＝システムの話者",
+    "Kokoro-RealtimeTTS": "声の名前（例：jf_alpha・jf_nezumi・jf_tebukuro・jf_gongitsune・jm_kumo）",
+    "Supertonic-3": "プリセット（例：F1〜F5・M1〜M5）",
+    "Irodori-v4": "声の説明文。空欄＝システムの設定",
+    "Qwen3-TTS-CPP": "話者の名前（例：Vivian）",
+    "Cartesia-Realtime": "声の ID（UUID）",
+}
+# 話者を名前（や説明文・UUID）で指定するエンジン。番号を渡すと、その名前の声を探して失敗する
+_USER_TTS_NAMED_VOICE_ENGINES = frozenset({"Kokoro-RealtimeTTS", "Irodori-v4", "Qwen3-TTS-CPP", "Cartesia-Realtime"})
+
+
 def build_user_tts_spec(cfg: dict) -> dict[str, object]:
-    """ユーザー役の TTS のエンジン・ワーカー設定・合成の入力。話者を指定すればシステムの声の設定より優先する。"""
+    """ユーザー役の TTS のエンジン・ワーカー設定・合成の入力。話者を指定すればシステムの声の設定より優先する。
+
+    名前で話者を指定するエンジンに番号（VOICEVOX のスタイルID など）が入っていたら使わず、
+    そのエンジンでシステムに使っている話者のままにする（note で知らせる）。
+    """
     engine = normalize_tts_engine(cfg_str(cfg, "user_tts_engine", "VOICEVOX-Core") or "VOICEVOX-Core")
     try:
         worker_config = dict(build_tts_worker_config(cfg, engine))
@@ -833,11 +851,16 @@ def build_user_tts_spec(cfg: dict) -> dict[str, object]:
     except Exception:
         inputs = {}
     voice = cfg_str(cfg, "user_tts_voice", "").strip()
+    note = ""
+    if voice and engine in _USER_TTS_NAMED_VOICE_ENGINES and voice.isdigit():
+        fallback = str(inputs.get("voice") or worker_config.get("voice") or "既定")
+        note = f"話者「{voice}」は {engine} では使えないため（名前で指定します）、{fallback} で読み上げます"
+        voice = ""
     if voice:
         inputs["voice"] = voice
         if "voice" in worker_config:
             worker_config["voice"] = voice
-    return {"engine": engine, "worker_config": worker_config, "inputs": inputs}
+    return {"engine": engine, "worker_config": worker_config, "inputs": inputs, "note": note}
 
 
 def build_audio_input_worker_config(

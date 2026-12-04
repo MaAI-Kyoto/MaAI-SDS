@@ -783,7 +783,10 @@ def main() -> int:
                 started = time.perf_counter()
                 engine = factory(worker_cfg)
                 engine.load()
-                emit("user_tts_loaded", engine=engine_name, load_sec=round(time.perf_counter() - started, 2))
+                note = str(spec.get("note", "") or "")
+                if note:
+                    emit("log", message=f"[UserTTS][WARN] {note}")
+                emit("user_tts_loaded", engine=engine_name, load_sec=round(time.perf_counter() - started, 2), note=note)
                 emit("log", message=f"[UserTTS] {engine_name} を読み込みました（{time.perf_counter() - started:.1f} 秒）")
             except Exception as ex:
                 emit("user_tts_error", text="", message=f"ユーザー役の TTS を読み込めません：{ex}")

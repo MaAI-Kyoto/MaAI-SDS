@@ -1208,6 +1208,7 @@ def _build_initial_widgets(controller):
     )
     # 音声入力モード tts（ユーザー役の TTS）。台詞を打って送るか、台本で自動で言わせる
     from ..dialog.settings import USER_TTS_ENGINES as _USER_TTS_ENGINES
+    from ..dialog.settings import USER_TTS_VOICE_HINTS as _USER_TTS_VOICE_HINTS
 
     controller.user_tts_engine_combo = QComboBox()
     for _eng in _USER_TTS_ENGINES:
@@ -1218,6 +1219,16 @@ def _build_initial_widgets(controller):
     )
     controller.user_tts_voice_edit = QLineEdit("")
     controller.user_tts_voice_edit.setPlaceholderText("空欄＝そのエンジンでシステムに使っている話者")
+
+    def _sync_user_tts_voice_hint() -> None:
+        # 話者の書き方はエンジンごとに違う（VOICEVOX は番号、Kokoro は名前など）。薄字の例を合わせる
+        eng = str(controller.user_tts_engine_combo.currentData() or "")
+        controller.user_tts_voice_edit.setPlaceholderText(
+            _USER_TTS_VOICE_HINTS.get(eng, "空欄＝そのエンジンでシステムに使っている話者")
+        )
+
+    controller.user_tts_engine_combo.currentIndexChanged.connect(lambda _i: _sync_user_tts_voice_hint())
+    _sync_user_tts_voice_hint()
     controller.user_tts_voice_edit.setToolTip(
         "ユーザー役の話者です（VOICEVOX Core ならスタイルID、ほかのエンジンはそのエンジンの声の指定）。"
         "システムと聞き分けられるよう、別の話者にするのがおすすめです。"

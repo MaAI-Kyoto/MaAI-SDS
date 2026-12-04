@@ -145,7 +145,10 @@ class UserTtsMixin:
             )
             self._user_tts_set_status(f"エラー：{payload.get('message', '')}")
         elif kind == "user_tts_loaded":
-            self._user_tts_set_status(f"ユーザー役の TTS（{payload.get('engine', '')}）を読み込みました")
+            note = str(payload.get("note", "") or "")
+            self._user_tts_set_status(
+                f"ユーザー役の TTS（{payload.get('engine', '')}）を読み込みました" + (f"。{note}" if note else "")
+            )
         elif kind == "user_tts_started" and (self._user_tts_runner is None or not self._user_tts_runner.running):
             self._user_tts_set_status(f"言っています：{payload.get('text', '')}")
         runner = self._user_tts_runner
