@@ -168,6 +168,8 @@ class IrodoriAudioCppEngine(_AudioCppStreamingEngine):
         )
         self.uses_caption = bool(spec.get("caption"))
         self.seed = int(cfg.get("seed", 1) or 0)
+        # 手数（num_inference_steps）。0 ならモデルの既定のまま（以前はいつも既定だった）
+        self.steps = max(0, int(cfg.get("audiocpp_steps", 0) or 0))
         self.default_caption = str(cfg.get("voice", "") or "").strip()
         raw_ref = _paths.irodori_reference_audio(cfg)
         ref = _paths.resolve_docker_local_file(raw_ref) if raw_ref else ""
@@ -193,6 +195,8 @@ class IrodoriAudioCppEngine(_AudioCppStreamingEngine):
                 # 声の説明文はモデルの要求オプション（options の instruct）で渡す。本文の直下に caption と書くと
                 # audio.cpp は読まずに無視し、説明文を変えても同じ声になっていた
                 body["options"] = {"instruct": caption}
+        if self.steps > 0:
+            body["options"] = {**(body.get("options") or {}), "num_inference_steps": self.steps}
         return body
 
     def _voice_label(self, req: dict[str, Any]) -> str:

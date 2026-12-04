@@ -74,6 +74,33 @@ def resolve_exe(raw: str = "") -> Path:
     return _paths.resolve_under_repo(default_exe())
 
 
+# Irodori の Yomi-MF（v4.1 Small MF に Yomi の文章側を入れたもの。漢字の読みが良く、速さは MF と同じ）。
+# speech.cpp のカタログに無いので、設定値 "yomi-mf" を Hugging Face から取ったファイルのパスに置き換える。
+IRODORI_YOMI_MF = "yomi-mf"
+IRODORI_YOMI_MF_REPO = "kazu44ttaka/Irodori-TTS-v4.1-Small-MF-Yomi-GGUF"
+IRODORI_YOMI_MF_FILE = "Irodori-TTS-866M-MF-v4.1-Yomi-Q8_0.gguf"
+IRODORI_YOMI_MF_REVISION = "37b165d8dd3bf1bcfe71492e8f7e33d84231eacd"
+
+
+def resolve_irodori_model(model: str, on_log: Callable[[str], None] | None = None) -> str:
+    """speech.cpp に渡すモデル。"yomi-mf" は手元のファイル（無ければ Hugging Face から取る）のパスにする。"""
+    if (model or "").strip() != IRODORI_YOMI_MF:
+        return model
+    target = model_dir() / "Irodori-TTS-v4.1-Small-MF-Yomi-GGUF" / IRODORI_YOMI_MF_FILE
+    if target.is_file():
+        return str(target)
+    log = on_log or (lambda _m: None)
+    log(f"Irodori Yomi-MF（約 1.2 GB）を {IRODORI_YOMI_MF_REPO} から取ってきます")
+    from huggingface_hub import hf_hub_download
+
+    path = hf_hub_download(
+        repo_id=IRODORI_YOMI_MF_REPO, filename=IRODORI_YOMI_MF_FILE,
+        revision=IRODORI_YOMI_MF_REVISION, local_dir=str(target.parent),
+    )
+    log(f"Irodori Yomi-MF を置きました：{path}")
+    return str(path)
+
+
 def model_dir() -> Path:
     """モデルの置き場所。`MAAI_SDS_SPEECHCPP_MODELS` で変えられる。"""
     env = os.environ.get("MAAI_SDS_SPEECHCPP_MODELS", "").strip()

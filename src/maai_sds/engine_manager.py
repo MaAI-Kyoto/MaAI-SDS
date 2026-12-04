@@ -154,6 +154,16 @@ _ENGINE_DEFINITIONS = (
         probe_paths=("vendor/speechcpp/speech.exe", "speechcpp_models/sakasegawa--Irodori-TTS-v4.1-Small-MF-GGUF"),
         download_gb=1.2,
     ),
+    # Irodori の Yomi-MF（speech.cpp。v4.1 Small MF に Yomi の文章側を入れ、漢字の読みを良くしたもの）。
+    EngineInfo(
+        "tts-irodori-yomi", "Irodori Yomi-MF（speech.cpp・読み改善）", None, None,
+        setup_steps=("SpeechCppRuntime", "SpeechCppIrodoriYomiModel"),
+        probe_paths=(
+            "vendor/speechcpp/speech.exe",
+            "speechcpp_models/Irodori-TTS-v4.1-Small-MF-Yomi-GGUF/Irodori-TTS-866M-MF-v4.1-Yomi-Q8_0.gguf",
+        ),
+        download_gb=1.2,
+    ),
     # Irodori-TTS の audio.cpp 版（500M v3 / v4.1 Small MF / 600M v3 VoiceDesign。irodori_backend = audiocpp）。
     EngineInfo(
         "tts-irodori-audiocpp", "Irodori（audio.cpp）", None, None,
@@ -175,6 +185,14 @@ _ENGINE_DEFINITIONS = (
     EngineInfo(
         "tts-tsukasa", "Tsukasa", "tts-tsukasa", "munch",
         setup_steps=("TsukasaVendor",),
+        # ダウンロードが途中で止まると importable.py はあっても text_utils.py などが無く、読み込みに失敗する
+        probe_paths=(
+            "Tsukasa-HF/importable.py",
+            "Tsukasa-HF/text_utils.py",
+            "Tsukasa-HF/utils.py",
+            "Tsukasa-HF/models.py",
+            "Tsukasa-HF/Models/Style_Tsukasa_v02/Top_ckpt_24khz.pth",
+        ),
         download_gb=5.0,
     ),
     EngineInfo(

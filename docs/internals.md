@@ -813,7 +813,7 @@ LLM 設定画面のローカル HTTP（LM Studio の `/v1/models`・`/api/v1/mod
 | エンジン | クラス | 設定キー | 備考 |
 |---|---|---|---|
 | `LFM2.5-Audio` | `Lfm2AudioEngine` | `lfm2_audio_host` / `lfm2_audio_port`（既定 18082）/ `lfm2_audio_model_id` / `lfm2_audio_model_path`（フォルダー）/ `lfm2_audio_server_exe` | LFM2.5-Audio-1.5B-JP。声は 1 つで選べない（設定画面の話者欄は無効になる）。1 文 約 0.33 秒・最初の声まで 約 50 ms |
-| `Irodori-v4`（`irodori_backend` = `audiocpp`） | `IrodoriAudioCppEngine`（`make_irodori_engine` が選ぶ） | `irodori_audiocpp_model`（`500m-v3` / `v4.1-small-mf` / `600m-v3-voicedesign`）/ `irodori_audiocpp_host` / `irodori_audiocpp_port`（既定 18083）。seed・参照 WAV・声質キャプションは他の Irodori と共通（`irodori_seed` / `irodori_reference_audio` / `tts_voice_irodori`） | 600M v3 VoiceDesign は声質キャプションで声を指定する。参照 WAV があればそちらを優先する |
+| `Irodori-v4`（`irodori_backend` = `audiocpp`） | `IrodoriAudioCppEngine`（`make_irodori_engine` が選ぶ） | `irodori_audiocpp_model`（`500m-v3` / `v4.1-small-mf` / `600m-v3-voicedesign`）/ `irodori_audiocpp_steps`（手数。0 ならモデルの既定）/ `irodori_audiocpp_host` / `irodori_audiocpp_port`（既定 18083）。seed・参照 WAV・声質キャプションは他の Irodori と共通（`irodori_seed` / `irodori_reference_audio` / `tts_voice_irodori`） | 600M v3 VoiceDesign は声質キャプションで声を指定する。参照 WAV があればそちらを優先する |
 
 ワーカー設定は `dialog/settings.py` の `build_tts_worker_config` が組み立てる。Docker では両方とも compose の `audiocpp` サービス
 （`docker/audiocpp-server.json`）を共有するので、`controller_config.docker.example.json` ではホストを `audiocpp`、ポートを 8080 にしている。

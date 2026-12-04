@@ -117,6 +117,7 @@ NUMERIC_FIELDS: dict[str, tuple[float, float, bool, str]] = {
     "cartesia_tts_sample_rate_edit": (8000, 48000, False, ""),
     "irodori_seed_edit": (0, 2147483647, False, ""),
     "irodori_speechcpp_steps_edit": (1, 40, False, ""),
+    "irodori_audiocpp_steps_edit": (0, 64, False, ""),
     "irodori_steps_edit": (1, 40, False, ""),
     "supertonic_steps_edit": (1, 8, False, ""),
     "supertonic_threads_edit": (0, 64, False, ""),

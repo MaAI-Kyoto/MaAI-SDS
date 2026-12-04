@@ -385,6 +385,14 @@ invoke_speechcpp_irodori_model() {
     invoke_speechcpp_pull "irodori-tts-mf:q8_0"
 }
 
+# Irodori の Yomi-MF。speech.cpp のカタログに無いので、アプリと同じ取り方で speechcpp_models に置く。
+invoke_speechcpp_irodori_yomi_model() {
+    step "speech.cpp の TTS モデル（Irodori-TTS v4.1 Small MF Yomi・q8_0）"
+    [ -x "${VENV_PYTHON}" ] || die ".venv が無いため Yomi-MF を取得できません（先に uv sync すること）"
+    "${VENV_PYTHON}" -B -c "from maai_sds.speechcpp import resolve_irodori_model; print(resolve_irodori_model('yomi-mf', print))"
+    ok "取得済み: Irodori Yomi-MF"
+}
+
 invoke_smart_turn() {
     step "smart-turn ONNX"
     local target="${PROJECT_ROOT}/smart-turn-v3.2-gpu.onnx"
@@ -438,7 +446,12 @@ invoke_unidic_dict() {
 invoke_tsukasa_vendor() {
     step "Tsukasa-HF ベンダーディレクトリ"
     local target="${PROJECT_ROOT}/Tsukasa-HF"
-    if [ -e "${target}/importable.py" ]; then ok "既にあるためスキップ: Tsukasa-HF/"; return 0; fi
+    # importable.py だけでは、途中で止まったダウンロード（text_utils.py などが無い）をずっとスキップしてしまう
+    local f missing=0
+    for f in importable.py text_utils.py utils.py models.py Models/Style_Tsukasa_v02/Top_ckpt_24khz.pth; do
+        [ -e "${target}/${f}" ] || missing=1
+    done
+    if [ "$missing" = 0 ]; then ok "既にあるためスキップ: Tsukasa-HF/"; return 0; fi
     [ -x "${VENV_PYTHON}" ] || die ".venv が無いため Tsukasa-HF を取得できません（先に uv sync すること）"
     "${VENV_PYTHON}" - "$target" "$TSUKASA_REPO" <<'PY'
 import sys
@@ -865,6 +878,7 @@ run_step() {
         SpeechCppRuntime)  invoke_speechcpp_runtime ;;
         SpeechCppAsrModel) invoke_speechcpp_asr_model ;;
         SpeechCppIrodoriModel) invoke_speechcpp_irodori_model ;;
+        SpeechCppIrodoriYomiModel) invoke_speechcpp_irodori_yomi_model ;;
         ParakeetJaModel)   invoke_parakeet_ja_model ;;
         FunAsrNanoModel)   invoke_funasr_nano_model ;;
         CohereAsrModel)    invoke_cohere_asr_model ;;

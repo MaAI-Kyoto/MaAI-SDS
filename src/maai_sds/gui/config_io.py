@@ -136,6 +136,13 @@ class AppConfigIOMixin:
             self._apply_app_config_field(cfg, "irodori_backend")
             self._apply_app_config_field(cfg, "irodori_speechcpp_device")
             self._apply_app_config_field(cfg, "irodori_speechcpp_steps")
+            self._apply_app_config_field(cfg, "irodori_audiocpp_steps")
+            # speech.cpp のモデル。設定ファイルに自分の GGUF のパスなどを書いたときは、その値も選べるよう足す
+            _sc_model = str(cfg.get("irodori_speechcpp_model", "") or "").strip()
+            _sc_combo = getattr(self, "irodori_speechcpp_model_combo", None)
+            if _sc_combo is not None and _sc_model and _sc_combo.findData(_sc_model) < 0:
+                _sc_combo.addItem(f"設定ファイルの指定：{_sc_model}", _sc_model)
+            self._apply_app_config_field(cfg, "irodori_speechcpp_model")
             self._apply_app_config_field(cfg, "irodori_seed")
             self._apply_app_config_field(cfg, "irodori_audiocpp_model")
             self._apply_app_config_field(cfg, "irodori_audiocpp_host")

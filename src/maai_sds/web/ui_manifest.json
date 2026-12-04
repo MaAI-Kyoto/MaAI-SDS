@@ -4205,6 +4205,49 @@
               ]
             },
             {
+              "label": "生成ステップ数（audio.cpp・0＝モデルの既定）",
+              "widgets": [
+                {
+                  "attr": "irodori_audiocpp_steps_edit",
+                  "config_key": "irodori_audiocpp_steps",
+                  "scope": "app",
+                  "tooltip": "audio.cpp版の生成ステップ数です。0ならモデルの既定（v4.1 Small MFは4、500M v3・600M VoiceDesignは40）。GPUでは増やしても遅くなるのは少しで、読みが良くなることがあります。\n範囲：0〜64",
+                  "kind": "line",
+                  "value": "0",
+                  "password": false,
+                  "numeric": {
+                    "min": 0,
+                    "max": 64,
+                    "decimals": false,
+                    "note": null
+                  }
+                }
+              ]
+            },
+            {
+              "label": "モデル（speech.cpp）",
+              "widgets": [
+                {
+                  "attr": "irodori_speechcpp_model_combo",
+                  "config_key": "irodori_speechcpp_model",
+                  "scope": "app",
+                  "tooltip": "Yomiは、v4.1 Small MFの文章を読み込む部分を、漢字の読みを良くしたYomi（takuma104）のものに替えたモデルです。速さはMFと同じです。初めて使うときにHugging Faceから取ってきます。",
+                  "kind": "combo",
+                  "items": [
+                    {
+                      "value": "irodori-tts-mf:q8_0",
+                      "label": "Irodori-TTS v4.1 Small MF（速い）"
+                    },
+                    {
+                      "value": "yomi-mf",
+                      "label": "Irodori-TTS v4.1 Small MF Yomi（漢字の読みが良い・初回に約1.2GB取得）"
+                    }
+                  ],
+                  "value": "irodori-tts-mf:q8_0"
+                }
+              ]
+            },
+            {
               "label": "実行デバイス（speech.cpp）",
               "widgets": [
                 {

@@ -185,6 +185,28 @@ class IrodoriDefaultVoiceTest(unittest.TestCase):
             self.assertNotIn("options", body)  # 参照 WAV があれば説明文は使わない
 
 
+class IrodoriAudioCppStepsTest(unittest.TestCase):
+    def test_steps_are_sent_only_when_set(self) -> None:
+        from maai_sds.dialog import settings as vds
+
+        self.assertEqual(vds.build_tts_worker_config({}, "Irodori-v4")["audiocpp_steps"], 0)
+        self.assertEqual(vds.build_tts_worker_config({"irodori_audiocpp_steps": "6"}, "Irodori-v4")["audiocpp_steps"], 6)
+        with _Server() as srv:
+            for steps, want in ((0, None), (6, 6)):
+                eng = IrodoriAudioCppEngine({"audiocpp_port": srv.port, "audiocpp_model": "v4.1-small-mf",
+                                             "audiocpp_model_path": ".", "audiocpp_steps": steps})
+                eng.load()
+                eng.synthesize({"text": "あ"})
+                got = (_FakeAudioCpp.bodies[-1].get("options") or {}).get("num_inference_steps")
+                self.assertEqual(got, want)
+            # VoiceDesign の説明文と一緒でも両方入る
+            vd = IrodoriAudioCppEngine({"audiocpp_port": srv.port, "audiocpp_model": "600m-v3-voicedesign",
+                                        "audiocpp_model_path": ".", "voice": "低い声", "audiocpp_steps": 8})
+            vd.load()
+            vd.synthesize({"text": "あ"})
+            self.assertEqual(_FakeAudioCpp.bodies[-1]["options"], {"instruct": "低い声", "num_inference_steps": 8})
+
+
 class IrodoriVoiceFallbackTest(unittest.TestCase):
     def test_voicevox_speaker_id_is_not_used_as_a_caption(self) -> None:
         from maai_sds.dialog import settings as vds

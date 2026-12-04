@@ -136,6 +136,8 @@ APP_CONFIG_FIELDS: tuple[tuple[str, str, str, bool, object, object, str, object]
     ('irodori_backend', 'irodori_backend_combo', 'combo', False, None, 'speechcpp', 'setCurrentIndex', None),
     ('irodori_speechcpp_device', 'irodori_speechcpp_device_combo', 'combo', False, None, 'gpu', 'setCurrentIndex', None),
     ('irodori_speechcpp_steps', 'irodori_speechcpp_steps_edit', 'text', False, None, '4', 'setText', None),
+    ('irodori_speechcpp_model', 'irodori_speechcpp_model_combo', 'combo', False, None, 'irodori-tts-mf:q8_0', 'setCurrentIndex', None),
+    ('irodori_audiocpp_steps', 'irodori_audiocpp_steps_edit', 'text', False, None, '0', 'setText', None),
     ('irodori_seed', 'irodori_seed_edit', 'text', False, None, '1', 'setText', None),
     ('irodori_audiocpp_model', 'irodori_audiocpp_model_combo', 'combo', False, None, '500m-v3', 'setCurrentIndex', None),
     ('irodori_audiocpp_host', 'irodori_audiocpp_host_edit', 'text', False, None, '127.0.0.1', 'setText', None),

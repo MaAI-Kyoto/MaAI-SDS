@@ -202,6 +202,32 @@ class EngineManagerTest(unittest.TestCase):
         self.assertEqual(ids["asr-speechcpp"].setup_steps, ("SpeechCppRuntime", "SpeechCppAsrModel"))
         self.assertEqual(ids["tts-irodori"].setup_steps, ("SpeechCppRuntime", "SpeechCppIrodoriModel"))
         self.assertEqual(ids["tts-irodori-pytorch"].setup_venv_script, "scripts/setup_irodori_venv.ps1")
+        self.assertEqual(ids["tts-irodori-yomi"].setup_steps, ("SpeechCppRuntime", "SpeechCppIrodoriYomiModel"))
+
+    def test_yomi_mf_is_fetched_once_and_other_models_pass_through(self) -> None:
+        """"yomi-mf" は speechcpp_models に置いたファイルのパスにする。無ければ固定した版を Hugging Face から取る。"""
+        import tempfile
+        from pathlib import Path
+
+        self.assertEqual(speechcpp.resolve_irodori_model("irodori-tts-mf:q8_0"), "irodori-tts-mf:q8_0")
+        with tempfile.TemporaryDirectory() as tmp,                 mock.patch.dict(speechcpp.os.environ, {"MAAI_SDS_SPEECHCPP_MODELS": tmp}):
+            calls = []
+
+            def fake_download(**kw):
+                calls.append(kw)
+                path = Path(kw["local_dir"]) / kw["filename"]
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"gguf")
+                return str(path)
+
+            with mock.patch("huggingface_hub.hf_hub_download", side_effect=fake_download):
+                first = speechcpp.resolve_irodori_model("yomi-mf")
+                second = speechcpp.resolve_irodori_model("yomi-mf")
+            self.assertEqual(first, second)
+            self.assertTrue(first.endswith(speechcpp.IRODORI_YOMI_MF_FILE) and Path(first).is_file())
+            self.assertEqual(len(calls), 1)  # 2 回目は手元のファイルを使う
+            self.assertEqual(calls[0]["repo_id"], speechcpp.IRODORI_YOMI_MF_REPO)
+            self.assertEqual(len(calls[0]["revision"]), 40)  # 版を固定している
 
     def test_linux_probe_drops_exe(self) -> None:
         with mock.patch.object(engine_manager.os, "name", "posix"):

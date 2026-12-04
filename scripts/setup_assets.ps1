@@ -322,6 +322,16 @@ function Invoke-SpeechCppIrodoriModel {
     Invoke-SpeechCppPull "irodori-tts-mf:q8_0"
 }
 
+# Irodori の Yomi-MF（v4.1 Small MF に Yomi の文章側を入れたもの）。speech.cpp のカタログに無いので、
+# アプリと同じ取り方（maai_sds.speechcpp.resolve_irodori_model）で speechcpp_models に置く。
+function Invoke-SpeechCppIrodoriYomiModel {
+    Write-Step "speech.cpp の TTS モデル（Irodori-TTS v4.1 Small MF Yomi・q8_0）"
+    if (-not (Test-Path $venvPython)) { throw ".venv が無いため Yomi-MF を取得できない（先に uv sync すること）" }
+    & $venvPython -B -c "from maai_sds.speechcpp import resolve_irodori_model; print(resolve_irodori_model('yomi-mf', print))"
+    if ($LASTEXITCODE -ne 0) { throw "Irodori Yomi-MF を取得できません" }
+    Write-Ok "取得済み: Irodori Yomi-MF"
+}
+
 function Invoke-SmartTurn {
     Write-Step "smart-turn ONNX"
     $target = Join-Path $projectRoot "smart-turn-v3.2-gpu.onnx"
@@ -484,7 +494,11 @@ function Invoke-TsukasaVendor([switch]$Nested, [switch]$ThrowOnFailure) {
 
     # Tsukasa-HF は公開リポジトリ Respair/Tsukasa_Speech から取る（トークン不要）。
     $t = Join-Path $projectRoot "Tsukasa-HF"
-    if (Test-Path (Join-Path $t "importable.py")) {
+    # importable.py だけで判断すると、ダウンロードが途中で止まったとき（名前の順で後ろの text_utils.py などが
+    # 無い）にずっとスキップして直らない。読み込むファイルとモデルがそろっているかで判断する（途中からなら続きを取る）。
+    $tsukasaNeeded = @("importable.py", "text_utils.py", "utils.py", "models.py", "Models\Style_Tsukasa_v02\Top_ckpt_24khz.pth")
+    $tsukasaMissing = @($tsukasaNeeded | Where-Object { -not (Test-Path (Join-Path $t $_)) })
+    if ($tsukasaMissing.Count -eq 0) {
         Write-Ok "既にあるためスキップ: Tsukasa-HF/"
     } elseif (-not (Test-Path $venvPython)) {
         $message = ".venv が無いため Tsukasa-HF をダウンロードできない（先に uv sync すること）"
@@ -911,6 +925,7 @@ if ($Only -ne "") {
         "SpeechCppRuntime"      { Invoke-SpeechCppRuntime }
         "SpeechCppAsrModel"     { Invoke-SpeechCppAsrModel }
         "SpeechCppIrodoriModel" { Invoke-SpeechCppIrodoriModel }
+        "SpeechCppIrodoriYomiModel" { Invoke-SpeechCppIrodoriYomiModel }
         "FunAsrNanoModel"  { Invoke-FunAsrNanoModel }
         "CohereAsrModel"   { Invoke-CohereAsrModel }
         "VoicevoxRuntime"  { Invoke-VoicevoxRuntime }

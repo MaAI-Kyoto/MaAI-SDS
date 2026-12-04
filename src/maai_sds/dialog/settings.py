@@ -533,6 +533,8 @@ def build_tts_worker_config(cfg: dict, engine: str) -> dict[str, object]:
             # 600M v3 VoiceDesign）/ pytorch（.venv_irodori）
             "backend": cfg_str(cfg, "irodori_backend", "speechcpp") or "speechcpp",
             "audiocpp_model": cfg_str(cfg, "irodori_audiocpp_model", "500m-v3") or "500m-v3",
+            # audio.cpp 版の手数。0 ならモデルの既定（MF は 4、500M v3・600M VoiceDesign は 40）
+            "audiocpp_steps": int(_clamp(cfg_int(cfg, "irodori_audiocpp_steps", 0), 0, 64)),
             "audiocpp_port": int(_clamp(cfg_int(cfg, "irodori_audiocpp_port", 18083), 1, 65535)),
             "host": _loopback_host(cfg, "irodori_audiocpp_host", "127.0.0.1") or "127.0.0.1",
             "server_exe": cfg_str(cfg, "irodori_audiocpp_server_exe", _paths.default_audiocpp_server())

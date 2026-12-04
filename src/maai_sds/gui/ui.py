@@ -855,6 +855,20 @@ def _build_initial_widgets(controller):
     controller.irodori_speechcpp_device_combo.addItem("GPU（外付け。無ければCPU）", "gpu")
     controller.irodori_speechcpp_device_combo.addItem("CPU", "cpu")
     controller.irodori_speechcpp_device_combo.setToolTip("CPUでは1文4秒前後かかり、対話には向きません。")
+    controller.irodori_speechcpp_model_combo = QComboBox()
+    controller.irodori_speechcpp_model_combo.addItem("Irodori-TTS v4.1 Small MF（速い）", "irodori-tts-mf:q8_0")
+    controller.irodori_speechcpp_model_combo.addItem(
+        "Irodori-TTS v4.1 Small MF Yomi（漢字の読みが良い・初回に約1.2GB取得）", "yomi-mf"
+    )
+    controller.irodori_speechcpp_model_combo.setToolTip(
+        "Yomiは、v4.1 Small MFの文章を読み込む部分を、漢字の読みを良くしたYomi（takuma104）のものに替えたモデルです。"
+        "速さはMFと同じです。初めて使うときにHugging Faceから取ってきます。"
+    )
+    controller.irodori_audiocpp_steps_edit = QLineEdit("0")
+    controller.irodori_audiocpp_steps_edit.setToolTip(
+        "audio.cpp版の生成ステップ数です。0ならモデルの既定（v4.1 Small MFは4、500M v3・600M VoiceDesignは40）。"
+        "GPUでは増やしても遅くなるのは少しで、読みが良くなることがあります。"
+    )
     controller.irodori_speechcpp_steps_edit = QLineEdit("4")
     controller.irodori_speechcpp_steps_edit.setToolTip("speech.cpp版の生成ステップ数です。MFモデルは4で作られています。")
     controller.irodori_seed_edit = QLineEdit("1")
@@ -865,6 +879,7 @@ def _build_initial_widgets(controller):
         controller.irodori_backend_combo,
         controller.irodori_speechcpp_device_combo,
         controller.irodori_audiocpp_model_combo,
+        controller.irodori_speechcpp_model_combo,
     ):
         _irodori_combo.currentIndexChanged.connect(lambda _index: controller._save_app_config())
     controller.tsukasa_root_edit = QLineEdit("Tsukasa-HF")
@@ -1690,6 +1705,7 @@ def build_ui(controller) -> None:
         controller.irodori_reference_audio_edit,
         controller.irodori_steps_edit,
         controller.irodori_speechcpp_steps_edit,
+        controller.irodori_audiocpp_steps_edit,
         controller.irodori_seed_edit,
         controller.irodori_audiocpp_host_edit,
         controller.irodori_audiocpp_port_edit,
@@ -2691,6 +2707,8 @@ def build_ui(controller) -> None:
     irodori_form.addRow("モデル（audio.cpp）", controller.irodori_audiocpp_model_combo)
     irodori_form.addRow("サーバーホスト（audio.cpp）", controller.irodori_audiocpp_host_edit)
     irodori_form.addRow("サーバーポート（audio.cpp）", controller.irodori_audiocpp_port_edit)
+    irodori_form.addRow("生成ステップ数（audio.cpp・0＝モデルの既定）", controller.irodori_audiocpp_steps_edit)
+    irodori_form.addRow("モデル（speech.cpp）", controller.irodori_speechcpp_model_combo)
     irodori_form.addRow("実行デバイス（speech.cpp）", controller.irodori_speechcpp_device_combo)
     irodori_form.addRow("生成ステップ数（speech.cpp・既定＝4）", controller.irodori_speechcpp_steps_edit)
     irodori_form.addRow("seed（speech.cpp / audio.cpp）", controller.irodori_seed_edit)

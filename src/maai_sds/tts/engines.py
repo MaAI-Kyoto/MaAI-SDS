@@ -1373,8 +1373,9 @@ class IrodoriSpeechCppEngine:
     def load(self) -> None:
         if self._worker is not None:
             return
+        log = lambda m: print(f"[irodori] {m}", file=sys.stderr, flush=True)  # noqa: E731
         worker = speechcpp.SpeechCppWorker(
-            self.model,
+            speechcpp.resolve_irodori_model(self.model, log),
             device=self.device,
             options={"steps": self.steps},
             exe=self.exe,
