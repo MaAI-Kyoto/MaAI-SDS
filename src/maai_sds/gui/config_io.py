@@ -273,6 +273,10 @@ class AppConfigIOMixin:
             self.llm_split_custom_strip_emoji_check.setChecked(llm_split_custom_strip_emoji)
             self.llm_split_custom_strip_parenthetical_check.setChecked(llm_split_custom_strip_parenthetical)
             self.llm_split_custom_strip_standalone_warai_check.setChecked(llm_split_custom_strip_standalone_warai)
+            if hasattr(self, "llm_split_custom_strip_trailing_punct_check"):
+                self.llm_split_custom_strip_trailing_punct_check.setChecked(
+                    json_config_bool(cfg, "llm_split_custom_strip_trailing_punct", True)
+                )
             self._sync_llm_test_tts_input_streaming_widgets()
             self._voice_dialog_interrupt_on_user_speech = to_bool(
                 str(cfg.get("voice_dialog_interrupt_on_user_speech", True))
@@ -935,6 +939,10 @@ class AppConfigIOMixin:
             "llm_split_custom_strip_emoji": self.llm_split_custom_strip_emoji_check.isChecked(),
             "llm_split_custom_strip_parenthetical": self.llm_split_custom_strip_parenthetical_check.isChecked(),
             "llm_split_custom_strip_standalone_warai": self.llm_split_custom_strip_standalone_warai_check.isChecked(),
+            "llm_split_custom_strip_trailing_punct": (
+                self.llm_split_custom_strip_trailing_punct_check.isChecked()
+                if hasattr(self, "llm_split_custom_strip_trailing_punct_check") else True
+            ),
             "voice_dialog_interrupt_on_user_speech": bool(
                 getattr(self, "voice_dialog_interrupt_check", None).isChecked()
             )

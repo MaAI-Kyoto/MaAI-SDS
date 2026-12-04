@@ -237,6 +237,26 @@ class IrodoriAudioCppYomiTest(unittest.TestCase):
             self.assertEqual(_FakeAudioCpp.bodies[-1]["model"], "irodori-tts-v4.1-small-mf-yomi")
 
 
+class TrailingPunctTest(unittest.TestCase):
+    """区切った文の末尾の「、」「。」は TTS に渡さない（Irodori が余った時間を本文に無い言葉で埋めるため）。"""
+
+    def test_strip_trailing_punct_for_tts(self) -> None:
+        from maai_sds.tts.playback_service import strip_trailing_punct_for_tts as strip
+
+        self.assertEqual(strip("無理に飼わなくても、"), "無理に飼わなくても")
+        self.assertEqual(strip("そうなんですね。 "), "そうなんですね")
+        self.assertEqual(strip("わあ、いいですね！"), "わあ、いいですね！")  # 途中の「、」と「！」は残す
+        self.assertEqual(strip("本当ですか？"), "本当ですか？")
+        self.assertEqual(strip("。"), "。")  # 句読点だけなら空にしない
+
+    def test_setting_reaches_the_tts_inputs(self) -> None:
+        from maai_sds.dialog import settings as vds
+
+        build = lambda cfg: vds.build_tts_inputs(cfg, engine="Irodori-v4", utterance="")  # noqa: E731
+        self.assertTrue(build({})["custom_strip_trailing_punct"])
+        self.assertFalse(build({"llm_split_custom_strip_trailing_punct": False})["custom_strip_trailing_punct"])
+
+
 class IrodoriVoiceFallbackTest(unittest.TestCase):
     def test_voicevox_speaker_id_is_not_used_as_a_caption(self) -> None:
         from maai_sds.dialog import settings as vds

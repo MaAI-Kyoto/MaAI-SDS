@@ -6720,6 +6720,20 @@
               ]
             },
             {
+              "label": "末尾の句読点",
+              "widgets": [
+                {
+                  "attr": "llm_split_custom_strip_trailing_punct_check",
+                  "config_key": "llm_split_custom_strip_trailing_punct",
+                  "scope": "app",
+                  "tooltip": "文ごとに別々に合成するので、末尾の句読点は次の文へのつなぎになりません。Irodoriは文末の「。」の分まで長さを長く見積もり、余った時間を本文に無い言葉で埋めることがあります。「？」「！」と文の途中の「、」は残します。",
+                  "kind": "check",
+                  "value": true,
+                  "text": "区切った文の末尾の「、」「。」をTTSに渡さない（画面と履歴には残す）"
+                }
+              ]
+            },
+            {
               "label": "テストチャンクサイズ",
               "widgets": [
                 {

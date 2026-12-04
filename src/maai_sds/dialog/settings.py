@@ -221,6 +221,8 @@ def resolve_llm_split_settings(cfg: dict) -> dict[str, object]:
         "custom_strip_emoji": cfg_bool(cfg, "llm_split_custom_strip_emoji", False),
         "custom_strip_parenthetical": cfg_bool(cfg, "llm_split_custom_strip_parenthetical", False),
         "custom_strip_standalone_warai": cfg_bool(cfg, "llm_split_custom_strip_standalone_warai", False),
+        # 区切った文の末尾の「、」「。」を TTS に渡さない（表示と履歴には残す）
+        "custom_strip_trailing_punct": cfg_bool(cfg, "llm_split_custom_strip_trailing_punct", True),
     }
 
 
@@ -370,6 +372,7 @@ def build_tts_inputs(
         "custom_strip_emoji": tok["custom_strip_emoji"],
         "custom_strip_parenthetical": tok["custom_strip_parenthetical"],
         "custom_strip_standalone_warai": tok["custom_strip_standalone_warai"],
+        "custom_strip_trailing_punct": tok.get("custom_strip_trailing_punct", True),
         "input_streaming_enabled": bool(input_streaming_enabled),
         "segment_gap_silence_sec": _clamp(cfg_float(cfg, "tts_segment_gap_silence_sec", 0.0), 0.0, 10.0),
     }

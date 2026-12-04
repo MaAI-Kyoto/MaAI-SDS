@@ -1082,9 +1082,12 @@ class VoiceDialogRuntime:
         if do_note:
             self.note_assistant_tts_request_for_latency()
 
+        # 区切った文の末尾の「、」「。」は TTS に渡さない（segment_text は表示・履歴用にそのまま残す）
+        tts_txt = tps.strip_trailing_punct_for_tts(txt) if tin.get("custom_strip_trailing_punct", True) else txt
+
         # hold=True: ストリームでも再生せず PCM だけ集約。合成中に commit されても
         # 合成後に hold 再判定し、必要ならここで再生する。
-        pcm = self._synthesize_segment_pcm_l16le(engine, tin, txt, hold=hold, inject=inject)
+        pcm = self._synthesize_segment_pcm_l16le(engine, tin, tts_txt, hold=hold, inject=inject)
         if pcm is None:
             return
 

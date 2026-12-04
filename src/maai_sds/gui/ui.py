@@ -127,6 +127,7 @@ def _finish_main_layout(
         controller.llm_split_custom_strip_standalone_warai_label,
         controller.llm_split_custom_strip_standalone_warai_check,
     )
+    llm_s2s_form.addRow(QLabel("末尾の句読点"), controller.llm_split_custom_strip_trailing_punct_check)
     controller.llm_s2s_test_chunk_size_edit = QLineEdit("2")
     controller.llm_s2s_test_input_edit = QPlainTextEdit()
     controller.llm_s2s_test_input_edit.setPlaceholderText("s2s単体テスト用テキスト")
@@ -982,6 +983,15 @@ def _build_initial_widgets(controller):
         "「Custom」選択時に単独の「笑」を除去する（笑い・笑う・笑わ・笑え・笑お・笑っ…・笑顔は残す）"
     )
     controller.llm_split_custom_strip_standalone_warai_check.setChecked(False)
+    controller.llm_split_custom_strip_trailing_punct_check = QCheckBox(
+        "区切った文の末尾の「、」「。」をTTSに渡さない（画面と履歴には残す）"
+    )
+    controller.llm_split_custom_strip_trailing_punct_check.setChecked(True)
+    controller.llm_split_custom_strip_trailing_punct_check.setToolTip(
+        "文ごとに別々に合成するので、末尾の句読点は次の文へのつなぎになりません。"
+        "Irodoriは文末の「。」の分まで長さを長く見積もり、余った時間を本文に無い言葉で埋めることがあります。"
+        "「？」「！」と文の途中の「、」は残します。"
+    )
     controller.llm_user_input_edit = QLineEdit("")
     controller.llm_chat_view = QPlainTextEdit()
     controller.llm_chat_view.setReadOnly(True)
@@ -1761,6 +1771,9 @@ def build_ui(controller) -> None:
         lambda _state: controller._save_app_config()
     )
     controller.llm_split_custom_strip_standalone_warai_check.stateChanged.connect(
+        lambda _state: controller._save_app_config()
+    )
+    controller.llm_split_custom_strip_trailing_punct_check.stateChanged.connect(
         lambda _state: controller._save_app_config()
     )
     controller.voice_dialog_interrupt_check.stateChanged.connect(lambda _state: controller._save_app_config())

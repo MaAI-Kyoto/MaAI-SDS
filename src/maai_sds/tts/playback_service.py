@@ -90,6 +90,21 @@ def default_synth_timeout_sec(engine: str) -> float:
 # ----- PCM ヘルパ -------------------------------------------------------------
 
 L16_SAMPLE_RATE = 16000  # MMD/MaAI の標準
+
+# 区切った文の末尾から落とす句読点。「？」「！」は抑揚に効くので残す
+_TRAILING_TTS_PUNCT = "、。，．,."
+
+
+def strip_trailing_punct_for_tts(text: str) -> str:
+    """区切った文の末尾の「、」「。」を落とす（TTS に渡す文だけ。表示と履歴はそのまま）。
+
+    文ごとに別の要求で合成するので、末尾の句読点は次の文へのつなぎにならない。Irodori は文末の「。」の分まで
+    長さを長く見積もり、余った時間を本文に無い言葉や読み直しで埋めることがある（Aratako/Irodori-TTS#54）。
+    句読点だけの文は、そのまま返す（空にしない）。
+    """
+    src = str(text or "")
+    out = src.rstrip().rstrip(_TRAILING_TTS_PUNCT).rstrip()
+    return out if out else src
 L16_FRAME_BYTES = 640    # 10ms @ 16kHz / 16bit / 1ch
 
 
