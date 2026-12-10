@@ -121,6 +121,8 @@ Docker × Web UI と Docker × Qt アプリに共通の手順です。
    - `mdf_path`：`/app/mmdagent_assets/<MMDAGENT_ASSETS_HOST からの相対パス>`（サンプル集なら
      `/app/mmdagent_assets/maai_sds/maai_sds.mdf`）
    - `audio_output_mode`：`mmd`
+   - `avatar_display`：`browser`（アバターをブラウザ版の MMDAgent-EX Web に表示。Qt アプリからホストの MMDAgent-EX に
+     表示するなら `mmdagent`）
    - コンテナが読むファイルのパス：`/app/mmdagent_assets/...`・`/app/input_wav/...`・`/host_repo/...` のいずれか
    - 例外は `exec_path`：Qt アプリはホストで MMDAgent-EX を起動するため、`MMDAgent-EX.exe` の Windows のパスのまま
 

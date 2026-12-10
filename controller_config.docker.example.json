@@ -36,6 +36,7 @@
   "llm_host": "http://host.docker.internal:1234",
   "llm_model_lmstudio": "google/gemma-4-e4b",
   "mdf_path": "/app/mmdagent_assets/maai_sds/maai_sds.mdf",
+  "avatar_display": "browser",
   "Plugin_Remote_EnableServer": false,
   "Plugin_Remote_EnableClient": false,
   "Plugin_Remote_Websocket_Host": "0.0.0.0",

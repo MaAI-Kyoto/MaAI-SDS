@@ -424,12 +424,13 @@ docker compose -f docker-compose.yml -f docker-compose.cpu.yml up -d       # CPU
 - **Qwen3-ASR**: runs as the compose service `qwen3-asr` (GPU only). The Qt app and the host Web UI start and stop it together
   with the ASR. To use it from the Web UI inside compose, start with `--profile qwen3` from the beginning. The first start takes a
   few minutes to fetch the image and the model
-- **Avatar in a browser**: set 「アバターの表示先」 (avatar display) to the browser in the Web UI and press 「MMDAgent-EX起動」 (start
-  MMDAgent-EX). The container serves MMDAgent-EX Web (included in the image) and the example collection of `MMDAGENT_ASSETS_HOST`
-  in `.env` at `http://localhost:8010/`, and the page opens in a new tab. Copy the `maai_sds` folder into the example collection
-  first ([3. MMDAgent-EX and the avatar](#3-mmdagent-ex-and-the-avatar)). The ports are `MMDAGENT_WEB_VIEWER_PORT` (same as 「ページ」
-  in the settings) and `MMDAGENT_REMOTE_WS_PORT` (same as 「ポート」) in `.env`. With this setup, only Docker and the browser run on
-  the host (plus LM Studio if it is the LLM)
+- **Avatar in a browser**: the Docker example settings show the avatar in the browser (「アバターの表示先」, avatar display). Press
+  「MMDAgent-EX起動」 (start MMDAgent-EX) in the Web UI. The container serves MMDAgent-EX Web (included in the image) and the
+  example collection of `MMDAGENT_ASSETS_HOST` in `.env` at `http://localhost:8010/`, and the page opens in a new tab. Copy the
+  `maai_sds` folder into the example collection first ([3. MMDAgent-EX and the avatar](#3-mmdagent-ex-and-the-avatar)). The
+  ports are `MMDAGENT_WEB_VIEWER_PORT` (same as 「ページ」 in the settings) and `MMDAGENT_REMOTE_WS_PORT` (same as 「ポート」) in `.env`.
+  With this setup, only Docker and the browser run on the host (plus LM Studio if it is the LLM). To show the avatar in
+  MMDAgent-EX on the host from the Qt app, switch the avatar display to 「MMDAgent-EX」 in the settings
 
 Only one settings window can be connected to the dialogue server in Docker at a time.
 
