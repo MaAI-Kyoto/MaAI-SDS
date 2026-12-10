@@ -1,14 +1,16 @@
 """sherpa-onnx とプロジェクト同梱 ORT の ABI 競合を避ける。
 
-Windows では DLL 検索順。Linux（Docker）の PyPI sherpa-onnx は
+Windows では DLL 検索順。Linux の PyPI sherpa-onnx は
 ``libonnxruntime.so`` の ``VERS_1.24.4`` を要求するが、venv の
 onnxruntime-gpu は 1.25.1 だけなので、1.24.4 を別キャッシュして
-``sherpa_onnx/lib``（RPATH の $ORIGIN）へ置く。
+``sherpa_onnx/lib``（RPATH の $ORIGIN）へ置く。Docker のパッチ済み GPU 版のように
+要求する版を同梱しているときは、置き換えない。
 """
 from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -177,13 +179,72 @@ def _download_linux_ort_1244(dest_root: Path) -> Path:
     return lib_dir
 
 
+_ORT_VERSION_SYMBOL = re.compile(rb"VERS_(\d+\.\d+\.\d+)")
+
+
+def _ort_version_symbols(path: Path) -> set[str]:
+    """ELF の中の ``VERS_x.y.z``（ORT のシンボルの版）を集める。読めなければ空。
+
+    sherpa-onnx の本体では要求する版、libonnxruntime.so では持っている版になる。
+    """
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return set()
+    return {m.decode("ascii") for m in _ORT_VERSION_SYMBOL.findall(data)}
+
+
+def _sherpa_required_ort_versions(base: Path) -> set[str]:
+    """sherpa-onnx の本体（拡張モジュールと lib/ の .so）が libonnxruntime に要求する版。"""
+    required: set[str] = set()
+    for folder in (base, base / "lib"):
+        if not folder.is_dir():
+            continue
+        for so in folder.glob("*.so*"):
+            if so.name.startswith("libonnxruntime") or not so.is_file():
+                continue
+            required |= _ort_version_symbols(so)
+    return required
+
+
+def _bundled_ort_versions(origin: Path) -> set[str]:
+    """sherpa_onnx/lib にある libonnxruntime.so* が持っている版（providers は除く）。"""
+    provided: set[str] = set()
+    for lib in origin.glob("libonnxruntime.so*"):
+        if "providers" in lib.name or not lib.exists():
+            continue
+        provided |= _ort_version_symbols(lib.resolve())
+    return provided
+
+
 def _ensure_linux_sherpa_ort() -> None:
-    """PyPI sherpa-onnx の NEEDED libonnxruntime.so (VERS_1.24.4) を $ORIGIN に置く。"""
+    """sherpa-onnx が要求する版の libonnxruntime.so を $ORIGIN（sherpa_onnx/lib）にそろえる。
+
+    PyPI 版は VERS_1.24.4 を要求するので、1.24.4 を取ってきて置く。Docker のイメージに入れる
+    パッチ済みの GPU 版は自分の版（1.27.1 など）を同梱しているので、要求を満たしていれば
+    何も置き換えない（置き換えると ``VERS_1.27.1 not found`` で読み込めなくなる）。
+    """
     base = _sherpa_package_dir()
     if base is None:
         return
     origin = base / "lib"
     if not origin.is_dir():
+        return
+    required = _sherpa_required_ort_versions(base)
+    provided = _bundled_ort_versions(origin)
+    if required and required <= provided:
+        return
+    if not required and provided:
+        # 要求の版を読めなかった。同梱のものがあるなら、それを壊さない。
+        return
+    if required and _LINUX_ORT_VERSION not in required:
+        print(
+            f"[ASR] sherpa-onnx は ONNX Runtime {', '.join(sorted(required))} を要求しますが、"
+            f"同梱のもの（{', '.join(sorted(provided)) or 'なし'}）では足りません。"
+            f"取ってこられるのは {_LINUX_ORT_VERSION} だけなので、置き換えません。",
+            file=sys.stderr,
+            flush=True,
+        )
         return
     try:
         cache_lib = _download_linux_ort_1244(_linux_ort_cache_dir())

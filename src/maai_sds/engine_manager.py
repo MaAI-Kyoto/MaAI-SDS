@@ -129,6 +129,13 @@ _ENGINE_DEFINITIONS = (
     EngineInfo(
         "tts-voicevox", "VOICEVOX Core", "tts-voicevox", "voicevox_core",
         setup_steps=("VoicevoxRuntime",),
+        # Python パッケージだけでは動かない。Docker のイメージはパッケージを最初から含むので、
+        # ランタイム（辞書と音声モデル。Docker ではホストの voicevox_runtime_linux）も確かめないと
+        # 「入っている」と見なされ、VoicevoxRuntime が一度も走らない。
+        probe_paths=(
+            "voicevox_runtime/dict/open_jtalk_dic_utf_8-1.11/sys.dic",
+            "voicevox_runtime/models/vvms/0.vvm",
+        ),
         download_gb=0.3,
     ),
     # アプリ版 VOICEVOX。GUI の TTS 一覧の "VOICEVOX"（HTTP localhost:50021）がこれ。
