@@ -230,7 +230,8 @@ def resolve_audiocpp_server(raw: str) -> Path:
     """
     text = (raw or "").strip()
     candidates: list[str] = []
-    if text:
+    if text and not (sys.platform == "darwin" and text.lower().endswith(".exe")):
+        # macOS では設定の Windows の .exe が実在しても（リポジトリを共有しているなど）動かない
         candidates.append(text.replace("\\", "/"))
     if sys.platform == "darwin":
         candidates.append(_AUDIOCPP_MACOS)

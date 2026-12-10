@@ -676,9 +676,15 @@ class OrchestratorBridge:
             "dialog_server": {"state": self.server_state, "error": self.server_error},
         }
 
+    # 画面のパネルで起動・停止するモジュール。Qt 版の _MODULE_PANEL_KEYS と同じ。
+    # audio_output は自動で起動して画面からは止められないので、数えるとエンジン管理が
+    # 起動直後から「稼働中: audio_output」で使えなくなる。
+    _PANEL_MODULES = ("asr", "llm", "tts", "maai")
+
     def running_modules(self) -> list[str]:
+        """エンジン管理を止める理由になる、動いている（起動中の）モジュール。"""
         return sorted(m for m, st in self.module_states.items()
-                      if st in ("running", "starting"))
+                      if m in self._PANEL_MODULES and st in ("running", "starting"))
 
     # PySide の _orch_ev_worker_disconnected と同じく、LLM / TTS のワーカー IPC が
     # 切れたらモジュールを error 表示にする（放置すると「動作中」のまま残る）。

@@ -231,7 +231,11 @@ class QtRemoteBackendTests(unittest.TestCase):
                 MMDAgentController,
                 "_sync_orchestrator_audio_io_after_ready",
                 lambda _self: None,
-            ), mock.patch.object(controller_module, "sd", _NoDeviceSoundDevice()):
+            ), mock.patch.object(controller_module, "sd", _NoDeviceSoundDevice()), \
+                    mock.patch("maai_sds.mmd.default_paths.detect_default_exec_path", return_value=""), \
+                    mock.patch("maai_sds.mmd.default_paths.detect_default_mdf_path", return_value=""):
+                # README どおり C:\MMDAgent-EX に MDF がある PC では、それ（TCP 方式）を自動で読み、
+                # ws_host が 0.0.0.0 にならない。このテストは MDF が無いとき（WebSocket 方式）を見る。
                 window = MMDAgentController(
                     config_path=config_path,
                     remote_orchestrator=f"127.0.0.1:{server.port}",
