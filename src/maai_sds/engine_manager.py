@@ -47,6 +47,10 @@ class EngineInfo:
 # macOS は Metal 版の tar.gz だけ（v0.9.6 で 40 MB）。
 SHARED_RUNTIME_GB: dict[str, float] = {"audiocpp": 0.04 if sys.platform == "darwin" else 1.1}
 
+# VOICEVOX Core が読む ONNX Runtime（Windows の名前。POSIX では _posixify_probe_path が読み替える）
+_VOICEVOX_ORT_PROBE = "voicevox_runtime/onnxruntime/lib/voicevox_onnxruntime.dll"
+_VOICEVOX_RUNTIME_PREFIX = "voicevox_runtime/"
+
 _ENGINE_DEFINITIONS = (
     EngineInfo("asr-faster-whisper", "Faster-Whisper", "asr-faster-whisper", "faster_whisper"),
     EngineInfo(
@@ -130,9 +134,11 @@ _ENGINE_DEFINITIONS = (
         "tts-voicevox", "VOICEVOX Core", "tts-voicevox", "voicevox_core",
         setup_steps=("VoicevoxRuntime",),
         # Python パッケージだけでは動かない。Docker のイメージはパッケージを最初から含むので、
-        # ランタイム（辞書と音声モデル。Docker ではホストの voicevox_runtime_linux）も確かめないと
-        # 「入っている」と見なされ、VoicevoxRuntime が一度も走らない。
+        # ランタイム（ORT・辞書・音声モデル）も確かめないと「入っている」と見なされ、
+        # VoicevoxRuntime が一度も走らない。ORT は OS ごとの名前に読み替え、
+        # MAAI_SDS_VOICEVOX_RUNTIME があればその場所だけを見る（_resolve_probe_path）。
         probe_paths=(
+            _VOICEVOX_ORT_PROBE,
             "voicevox_runtime/dict/open_jtalk_dic_utf_8-1.11/sys.dic",
             "voicevox_runtime/models/vvms/0.vvm",
         ),
@@ -278,6 +284,12 @@ def _resolve_probe_path(raw: str) -> Path:
     place things. 専用 venv の python だけは常に REPO_ROOT（コンテナの volume）側。"""
     expanded = os.path.expandvars(raw)
     norm = expanded.replace("\\", "/")
+    runtime = os.environ.get("MAAI_SDS_VOICEVOX_RUNTIME", "").strip()
+    if runtime and norm.startswith(_VOICEVOX_RUNTIME_PREFIX):
+        # Docker ではホストの voicevox_runtime_linux（/app/voicevox_runtime）。VoicevoxRuntime が置き、
+        # TTS が最初に見る場所。data_root（/host_repo）へ落とすと、Windows 用のランタイムの辞書と
+        # 音声モデルで「そろっている」と見なしてしまう。
+        return Path(runtime) / norm[len(_VOICEVOX_RUNTIME_PREFIX):]
     if "/bin/python" in norm or norm.endswith("python.exe"):
         match = None
         for part in Path(norm).parts:
@@ -312,6 +324,10 @@ def _posixify_probe_path(raw: str) -> str | None:
         return "audio.cpp/build/linux-cuda-release/bin/audiocpp_server"
     if text.endswith("speechcpp/speech.exe"):
         return text[: -len(".exe")]
+    if text == _VOICEVOX_ORT_PROBE:
+        # setup_assets.sh が置く名前（tts/engines.py の _DEFAULT_VOICEVOX_ORT_FILE と同じ）
+        name = "libvoicevox_onnxruntime.dylib" if sys.platform == "darwin" else "libvoicevox_onnxruntime.so"
+        return text.rsplit("/", 1)[0] + "/" + name
     return text
 
 
