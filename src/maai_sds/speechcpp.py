@@ -41,7 +41,7 @@ import numpy as np
 
 from . import paths as _paths
 
-VERSION = "0.11.1"
+VERSION = "0.16.0"
 MODEL_DIR_NAME = "speechcpp_models"
 
 # 選べるモデル。名前は `speech models` の NAME[:TYPE]。数値は awesome-japanese-speech の実測
@@ -241,7 +241,15 @@ class SpeechCppWorker:
         msg = self._next(self.ready_timeout_sec, waiting="ready")
         if msg.get("type") == "fatal":
             self.close()
-            raise SpeechCppError(f"speech.cpp が起動できません: {_error_text(msg)}")
+            text = _error_text(msg)
+            hint = ""
+            if "nor a model of the catalog" in text:
+                # git pull だけして実行ファイルが古いままだと、新しいモデル（v5 など）を知らずにここで止まる
+                hint = (
+                    f"speech.cpp が古く、このモデル（{self.model}）に対応していないおそれがあります（{VERSION} が必要です）。"
+                    "「エンジン管理」でこのエンジンにチェックを入れて「適用」すると、新しい版に入れ替わります。詳細: "
+                )
+            raise SpeechCppError(f"speech.cpp が起動できません: {hint}{text}")
         if msg.get("type") != "ready":
             self.close()
             raise SpeechCppError(f"speech.cpp の応答が想定外です: {msg}")

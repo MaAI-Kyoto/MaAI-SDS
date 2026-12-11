@@ -2962,6 +2962,22 @@
                       ]
                     },
                     {
+                      "value": "Irodori-v4::irodori_backend_combo=speechcpp&irodori_speechcpp_model_combo=irodori-tts-v5-mf:q8_0",
+                      "label": "Irodori-TTS v5 Small MF（speech.cpp）",
+                      "group": "speech.cpp",
+                      "engine": "Irodori-v4",
+                      "subs": [
+                        {
+                          "config_key": "irodori_backend",
+                          "value": "speechcpp"
+                        },
+                        {
+                          "config_key": "irodori_speechcpp_model",
+                          "value": "irodori-tts-v5-mf:q8_0"
+                        }
+                      ]
+                    },
+                    {
                       "value": "Irodori-v4::irodori_backend_combo=audiocpp&irodori_audiocpp_model_combo=500m-v3",
                       "label": "Irodori-TTS 500M v3（audio.cpp）",
                       "group": "audio.cpp",
@@ -4233,7 +4249,7 @@
                   "attr": "irodori_speechcpp_model_combo",
                   "config_key": "irodori_speechcpp_model",
                   "scope": "app",
-                  "tooltip": "Yomiは、v4.1 Small MFの文章を読み込む部分を、漢字の読みを良くしたYomi（takuma104）のものに替えたモデルです。速さはMFと同じです。初めて使うときにHugging Faceから取ってきます。",
+                  "tooltip": "Yomiは、v4.1 Small MFの文章を読み込む部分を、漢字の読みを良くしたYomi（takuma104）のものに替えたモデルです。速さはMFと同じです。初めて使うときにHugging Faceから取ってきます。\nv5 Small MFは、声を参照WAV（空欄なら同封の声）で決めます。話者欄の説明文では声を指定できません（参照WAVが無いとき、話し方の指定としてだけ使われます）。",
                   "hidden": true,
                   "kind": "combo",
                   "items": [
@@ -4244,6 +4260,10 @@
                     {
                       "value": "yomi-mf",
                       "label": "Irodori-TTS v4.1 Small MF Yomi（漢字の読みが良い・初回に約1.2GB取得）"
+                    },
+                    {
+                      "value": "irodori-tts-v5-mf:q8_0",
+                      "label": "Irodori-TTS v5 Small MF（初回に約1.7GB取得）"
                     }
                   ],
                   "value": "irodori-tts-mf:q8_0"
@@ -4280,7 +4300,7 @@
                   "attr": "irodori_speechcpp_steps_edit",
                   "config_key": "irodori_speechcpp_steps",
                   "scope": "app",
-                  "tooltip": "speech.cpp版の生成ステップ数です。MFモデルは4で作られています。\n範囲：1〜40",
+                  "tooltip": "speech.cpp版の生成ステップ数です。MFモデルは、v4.1・v5とも4で作られています。\n範囲：1〜40",
                   "kind": "line",
                   "value": "4",
                   "password": false,

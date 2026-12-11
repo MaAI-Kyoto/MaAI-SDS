@@ -107,7 +107,7 @@ class IrodoriAudioCppSettingsTest(unittest.TestCase):
             ["500m-v3", "v4.1-small-mf", "v4.1-small-mf-yomi", "600m-v3-voicedesign"]
         )
         self.assertEqual(
-            _combo_values("irodori_speechcpp_model_combo"), ["irodori-tts-mf:q8_0", "yomi-mf"]
+            _combo_values("irodori_speechcpp_model_combo"), ["irodori-tts-mf:q8_0", "yomi-mf", "irodori-tts-v5-mf:q8_0"]
         )
 
 

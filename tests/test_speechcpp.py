@@ -37,6 +37,10 @@ FAKE_WORKER = textwrap.dedent('''
     if "fatal-model" in args:
         print(json.dumps({"type": "fatal", "error": {"code": "model_file", "message": "no such model"}}), flush=True)
         sys.exit(1)
+    if "unknown-model" in args:
+        print(json.dumps({"type": "fatal", "error": {"code": "invalid_argument", "message":
+              "\\"unknown-model\\" is neither a model file, whose path ends in .gguf, nor a model of the catalog: a, b"}}), flush=True)
+        sys.exit(2)
     sys.stderr.write("speech worker: ready\\n"); sys.stderr.flush()
     print(json.dumps({"type": "ready", "protocol": 4, "model": {"device": args[args.index("--device") + 1],
                       "sample_rate": 48000, "args": args}}), flush=True)
@@ -132,6 +136,17 @@ class WorkerProtocolTest(unittest.TestCase):
                 worker.close()
             self.assertFalse(worker.alive)
 
+    def test_model_unknown_to_an_old_binary_says_how_to_update(self) -> None:
+        """git pull だけした人は speech.cpp が古いまま。カタログに無いモデルのときは入れ替え方を案内する。"""
+        with _FakeExe() as fake:
+            with self.assertRaises(speechcpp.SpeechCppError) as ctx:
+                speechcpp.SpeechCppWorker("unknown-model", exe=str(fake.exe)).start()
+            self.assertIn("エンジン管理", str(ctx.exception))
+            self.assertIn(speechcpp.VERSION, str(ctx.exception))
+            with self.assertRaises(speechcpp.SpeechCppError) as ctx:
+                speechcpp.SpeechCppWorker("fatal-model", exe=str(fake.exe)).start()
+            self.assertNotIn("エンジン管理", str(ctx.exception))
+
     def test_synthesize_collects_chunks_and_raises_on_error(self) -> None:
         with _FakeExe() as fake:
             worker = speechcpp.SpeechCppWorker("irodori-tts-mf:q8_0", device="cpu", exe=str(fake.exe),
@@ -203,6 +218,19 @@ class EngineManagerTest(unittest.TestCase):
         self.assertEqual(ids["tts-irodori"].setup_steps, ("SpeechCppRuntime", "SpeechCppIrodoriModel"))
         self.assertEqual(ids["tts-irodori-pytorch"].setup_venv_script, "scripts/setup_irodori_venv.ps1")
         self.assertEqual(ids["tts-irodori-yomi"].setup_steps, ("SpeechCppRuntime", "SpeechCppIrodoriYomiModel"))
+        self.assertEqual(ids["tts-irodori-v5"].setup_steps, ("SpeechCppRuntime", "SpeechCppIrodoriV5Model"))
+
+    def test_versions_and_steps_agree_between_app_and_setup_scripts(self) -> None:
+        """版は speechcpp.py・setup_assets.ps1・setup_assets.sh の 3 か所にある。手順の名前も両方に要る。"""
+        from pathlib import Path
+
+        scripts = Path(__file__).resolve().parents[1] / "scripts"
+        ps1 = (scripts / "setup_assets.ps1").read_text(encoding="utf-8-sig")
+        sh = (scripts / "setup_assets.sh").read_text(encoding="utf-8")
+        self.assertIn(f'$SpeechCppVersion = "{speechcpp.VERSION}"', ps1)
+        self.assertIn(f'SPEECHCPP_VERSION="{speechcpp.VERSION}"', sh)
+        self.assertIn('"SpeechCppIrodoriV5Model" {', ps1)
+        self.assertIn("SpeechCppIrodoriV5Model)", sh)
 
     def test_yomi_mf_is_fetched_once_and_other_models_pass_through(self) -> None:
         """"yomi-mf" は speechcpp_models に置いたファイルのパスにする。無ければ固定した版を Hugging Face から取る。"""

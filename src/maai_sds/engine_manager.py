@@ -177,6 +177,13 @@ _ENGINE_DEFINITIONS = (
         ),
         download_gb=1.2,
     ),
+    # Irodori v5 Small MF（speech.cpp 0.16.0 以降。モデルは speech.cpp のカタログにある）。
+    EngineInfo(
+        "tts-irodori-v5", "Irodori v5 Small MF（speech.cpp）", None, None,
+        setup_steps=("SpeechCppRuntime", "SpeechCppIrodoriV5Model"),
+        probe_paths=("vendor/speechcpp/speech.exe", "speechcpp_models/sakasegawa--Irodori-TTS-v5-Small-MF-GGUF"),
+        download_gb=1.7,
+    ),
     # Irodori-TTS の audio.cpp 版（500M v3 / v4.1 Small MF / 600M v3 VoiceDesign。irodori_backend = audiocpp）。
     EngineInfo(
         "tts-irodori-audiocpp", "Irodori（audio.cpp）", None, None,

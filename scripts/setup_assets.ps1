@@ -265,8 +265,8 @@ function Invoke-CohereAsrModel {
 # speech.cpp（MIT、https://github.com/nyosegawa/speech.cpp）。GPU は Vulkan で動くので CUDA は要らない。
 # 公式のインストーラーはユーザーの PATH を書き換えるので使わず、版と SHA-256 を固定して zip を取る。
 # 版を上げるときは src/maai_sds/speechcpp.py の VERSION と、setup_assets.sh の値もそろえる。
-$SpeechCppVersion = "0.11.1"
-$SpeechCppZipSha256 = "8a70018286813a06b72dc75af45a15f2b084e7e477915ed9d34f3cf6759cfd44"
+$SpeechCppVersion = "0.16.0"
+$SpeechCppZipSha256 = "b659f3cefd35909c14749cb8f7fff4c75550dd4bd510e0954d0b8393412e6e03"
 
 function Invoke-SpeechCppRuntime {
     Write-Step "speech.cpp $SpeechCppVersion（Windows x64・Vulkan）"
@@ -320,6 +320,12 @@ function Invoke-SpeechCppAsrModel {
 function Invoke-SpeechCppIrodoriModel {
     Write-Step "speech.cpp の TTS モデル（Irodori-TTS v4.1 Small MF・q8_0）"
     Invoke-SpeechCppPull "irodori-tts-mf:q8_0"
+}
+
+function Invoke-SpeechCppIrodoriV5Model {
+    Write-Step "speech.cpp の TTS モデル（Irodori-TTS v5 Small MF・q8_0）"
+    Invoke-SpeechCppRuntime  # v5 は speech.cpp 0.16.0 以降でしか動かない。古い版が入っていれば入れ替える
+    Invoke-SpeechCppPull "irodori-tts-v5-mf:q8_0"
 }
 
 # Irodori の Yomi-MF（v4.1 Small MF に Yomi の文章側を入れたもの）。speech.cpp のカタログに無いので、
@@ -929,6 +935,7 @@ if ($Only -ne "") {
         "SpeechCppAsrModel"     { Invoke-SpeechCppAsrModel }
         "SpeechCppIrodoriModel" { Invoke-SpeechCppIrodoriModel }
         "SpeechCppIrodoriYomiModel" { Invoke-SpeechCppIrodoriYomiModel }
+        "SpeechCppIrodoriV5Model" { Invoke-SpeechCppIrodoriV5Model }
         "FunAsrNanoModel"  { Invoke-FunAsrNanoModel }
         "CohereAsrModel"   { Invoke-CohereAsrModel }
         "VoicevoxRuntime"  { Invoke-VoicevoxRuntime }

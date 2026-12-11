@@ -143,6 +143,14 @@ class IrodoriYomiRowsTest(unittest.TestCase):
         self.assertEqual(rows["Irodori-TTS v4.1 Small MF Yomi・読み改善（audio.cpp）"],
                          {"irodori_backend_combo": "audiocpp", "irodori_audiocpp_model_combo": "v4.1-small-mf-yomi"})
 
+    def test_v5_row_picks_speechcpp_and_the_v5_model(self) -> None:
+        from maai_sds.gui.engine_choices import TTS_ENGINE_CHOICES
+
+        rows = {c.label: dict(c.subs) for c in TTS_ENGINE_CHOICES}
+        self.assertEqual(rows["Irodori-TTS v5 Small MF（speech.cpp）"],
+                         {"irodori_backend_combo": "speechcpp",
+                          "irodori_speechcpp_model_combo": "irodori-tts-v5-mf:q8_0"})
+
 
 @unittest.skipIf(QApplication is None, "PySide6 is not installed")
 class IrodoriBackendBoxesTest(unittest.TestCase):

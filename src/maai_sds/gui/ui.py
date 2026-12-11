@@ -864,9 +864,14 @@ def _build_initial_widgets(controller):
     controller.irodori_speechcpp_model_combo.addItem(
         "Irodori-TTS v4.1 Small MF Yomi（漢字の読みが良い・初回に約1.2GB取得）", "yomi-mf"
     )
+    controller.irodori_speechcpp_model_combo.addItem(
+        "Irodori-TTS v5 Small MF（初回に約1.7GB取得）", "irodori-tts-v5-mf:q8_0"
+    )
     controller.irodori_speechcpp_model_combo.setToolTip(
         "Yomiは、v4.1 Small MFの文章を読み込む部分を、漢字の読みを良くしたYomi（takuma104）のものに替えたモデルです。"
-        "速さはMFと同じです。初めて使うときにHugging Faceから取ってきます。"
+        "速さはMFと同じです。初めて使うときにHugging Faceから取ってきます。\n"
+        "v5 Small MFは、声を参照WAV（空欄なら同封の声）で決めます。話者欄の説明文では声を指定できません"
+        "（参照WAVが無いとき、話し方の指定としてだけ使われます）。"
     )
     controller.irodori_audiocpp_steps_edit = QLineEdit("0")
     controller.irodori_audiocpp_steps_edit.setToolTip(
@@ -874,7 +879,7 @@ def _build_initial_widgets(controller):
         "GPUでは増やしても遅くなるのは少しで、読みが良くなることがあります。"
     )
     controller.irodori_speechcpp_steps_edit = QLineEdit("4")
-    controller.irodori_speechcpp_steps_edit.setToolTip("speech.cpp版の生成ステップ数です。MFモデルは4で作られています。")
+    controller.irodori_speechcpp_steps_edit.setToolTip("speech.cpp版の生成ステップ数です。MFモデルは、v4.1・v5とも4で作られています。")
     controller.irodori_seed_edit = QLineEdit("1")
     controller.irodori_seed_edit.setToolTip(
         "参照WAVが無いときの声はseedで決まります。固定しておくと文ごとに声が変わりません（speech.cpp版）。"

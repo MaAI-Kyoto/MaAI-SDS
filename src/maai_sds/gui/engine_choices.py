@@ -83,6 +83,8 @@ TTS_ENGINE_CHOICES: tuple[EngineChoice, ...] = _grouped((
                      ((_IRODORI_BACKEND, "speechcpp"), (_IRODORI_SPEECHCPP_MODEL, "irodori-tts-mf:q8_0"))),
         EngineChoice("Irodori-TTS v4.1 Small MF Yomi・読み改善（speech.cpp）", "Irodori-v4",
                      ((_IRODORI_BACKEND, "speechcpp"), (_IRODORI_SPEECHCPP_MODEL, "yomi-mf"))),
+        EngineChoice("Irodori-TTS v5 Small MF（speech.cpp）", "Irodori-v4",
+                     ((_IRODORI_BACKEND, "speechcpp"), (_IRODORI_SPEECHCPP_MODEL, "irodori-tts-v5-mf:q8_0"))),
     )),
     ("audio.cpp", (
         EngineChoice("Irodori-TTS 500M v3（audio.cpp）", "Irodori-v4",

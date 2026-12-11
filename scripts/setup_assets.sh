@@ -267,10 +267,10 @@ invoke_nemotron_onnx_models() {
 # speech.cpp（MIT）。Linux の GPU は Vulkan。libvulkan が無い環境（多くの Docker イメージ）では CPU 版を入れる。
 # macOS（Apple Silicon）は公式の Metal 版を入れる。
 # 版を上げるときは src/maai_sds/speechcpp.py の VERSION と setup_assets.ps1 もそろえる。
-SPEECHCPP_VERSION="0.11.1"
-SPEECHCPP_SHA256_VULKAN="fef3fb5fe5690a96958f7e28ff1a788fa03ec14981eb6d40e8e1dc28fb52b133"
-SPEECHCPP_SHA256_CPU="6ee3cda355b6ac8a60dc9ed5c5e5f6eb5946b266821f741c1690c6759f331fb6"
-SPEECHCPP_SHA256_MACOS_METAL="df2356d4315d375651e0f8faed37eefe8a89151c4b44096746462d62c1ffea03"
+SPEECHCPP_VERSION="0.16.0"
+SPEECHCPP_SHA256_VULKAN="648ca4fc78330e371d146bf29ea830a2f40a2d6835d3813749b17be00f5c30e2"
+SPEECHCPP_SHA256_CPU="b6dc6d57304e4cafdcef8ffcea8b66b461200bbbb4f6492da6e35fad3f7d1c67"
+SPEECHCPP_SHA256_MACOS_METAL="1b497df376b99171ad392009ba8dcd8cc76e6a8ef5443b4e1bed6d043c8cc6b8"
 
 invoke_speechcpp_runtime() {
     if [ "$(uname -s)" = "Darwin" ]; then
@@ -383,6 +383,12 @@ invoke_speechcpp_asr_model() {
 invoke_speechcpp_irodori_model() {
     step "speech.cpp の TTS モデル（Irodori-TTS v4.1 Small MF・q8_0）"
     invoke_speechcpp_pull "irodori-tts-mf:q8_0"
+}
+
+invoke_speechcpp_irodori_v5_model() {
+    step "speech.cpp の TTS モデル（Irodori-TTS v5 Small MF・q8_0）"
+    invoke_speechcpp_runtime  # v5 は speech.cpp 0.16.0 以降でしか動かない。古い版が入っていれば入れ替える
+    invoke_speechcpp_pull "irodori-tts-v5-mf:q8_0"
 }
 
 # Irodori の Yomi-MF。speech.cpp のカタログに無いので、アプリと同じ取り方で speechcpp_models に置く。
@@ -881,6 +887,7 @@ run_step() {
         SpeechCppAsrModel) invoke_speechcpp_asr_model ;;
         SpeechCppIrodoriModel) invoke_speechcpp_irodori_model ;;
         SpeechCppIrodoriYomiModel) invoke_speechcpp_irodori_yomi_model ;;
+        SpeechCppIrodoriV5Model) invoke_speechcpp_irodori_v5_model ;;
         ParakeetJaModel)   invoke_parakeet_ja_model ;;
         FunAsrNanoModel)   invoke_funasr_nano_model ;;
         CohereAsrModel)    invoke_cohere_asr_model ;;
