@@ -538,6 +538,7 @@ class AppConfigIOMixin:
             self._apply_app_config_field(cfg, "maai_test_nod_count_t1")
             self._apply_app_config_field(cfg, "maai_test_nod_count_t2")
             self._apply_app_config_field(cfg, "maai_test_nod_swing_threshold")
+            self._apply_app_config_field(cfg, "maai_react_only_in_dialog")
             if hasattr(self, "maai_backchannel_enabled_check"):
                 self.maai_backchannel_enabled_check.setChecked(
                     json_config_bool(cfg, "maai_backchannel_enabled", False)

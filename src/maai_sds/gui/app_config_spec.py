@@ -230,6 +230,7 @@ APP_CONFIG_FIELDS: tuple[tuple[str, str, str, bool, object, object, str, object]
     # MaAI の 3 つの有効化トグル。読込・保存ともに同じ QGroupBox を見るので spec で表せる。
     # spec に載せると tests/test_default_consistency.py が
     # 「GUI の初期値 == headless の既定」を恒久的に照合する（この 3 つは実際に食い違っていた）。
+    ('maai_react_only_in_dialog', 'maai_react_only_in_dialog_check', 'bool', True, False, False, 'setChecked', None),
     ('maai_enable_bc', 'maai_enable_bc_box', 'bool', True, False, True, 'setChecked', None),
     ('maai_enable_nod', 'maai_enable_nod_box', 'bool', True, False, True, 'setChecked', None),
     ('maai_enable_turn_vap', 'maai_enable_turn_vap_box', 'bool', True, False, True, 'setChecked', None),

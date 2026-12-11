@@ -5499,6 +5499,20 @@
                   "value": "cuda"
                 }
               ]
+            },
+            {
+              "label": "",
+              "widgets": [
+                {
+                  "attr": "maai_react_only_in_dialog_check",
+                  "config_key": "maai_react_only_in_dialog",
+                  "scope": "app",
+                  "tooltip": "オンにすると、MaAIだけが起動しているときは相槌も頷きも出さず、音声対話を開始してから停止するまで出します。MaAIの推論とプロットはそのまま動きます。\nオフ（既定）では、MaAIが起動していれば音声対話の前後でも出します。",
+                  "kind": "check",
+                  "value": false,
+                  "text": "音声対話を開始していないときは相槌・頷きを出さない"
+                }
+              ]
             }
           ]
         },

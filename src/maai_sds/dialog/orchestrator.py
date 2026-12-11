@@ -406,6 +406,15 @@ class DialogOrchestrator:
     def _backchannel_enabled(self) -> bool:
         return bool(self.settings.get("maai_backchannel_enabled", False))
 
+    def _reactions_allowed(self) -> bool:
+        """相槌・頷きを出してよいか。
+
+        MaAI だけを起動しているときも相槌・頷きは出る（モデルの動きを確かめるため）。設定
+        `maai_react_only_in_dialog` がオンなら、音声対話を開始してから停止するまでだけにする。
+        MaAI の推論とプロットは、どちらでも変わらない。
+        """
+        return self.state.active or not bool(self.settings.get("maai_react_only_in_dialog", False))
+
     def _backchannel_threshold(self) -> float:
         value = _safe_float(self.settings.get("maai_backchannel_prob_threshold", 0.5), 0.5)
         if value < 0.0:
@@ -1194,7 +1203,7 @@ class DialogOrchestrator:
         events: list[dict[str, object]] = []
         events.extend(self.on_maai_result(payload))
 
-        if not self._nod_para_enabled():
+        if not (self._nod_para_enabled() and self._reactions_allowed()):
             return self._dispatch_then_return(events)
 
         p_nod = _safe_float(payload.get("p_nod"), -1.0)
@@ -1311,7 +1320,7 @@ class DialogOrchestrator:
         payload = dict(result)
         payload.setdefault("maai_mode", "bc")
         events: list[dict[str, object]] = []
-        if self._backchannel_enabled():
+        if self._backchannel_enabled() and self._reactions_allowed():
             # maai.model の bc 出力契約に合わせて p_bc を利用する。
             prob_obj = payload.get("p_bc")
             prob = _safe_float(prob_obj, -1.0)

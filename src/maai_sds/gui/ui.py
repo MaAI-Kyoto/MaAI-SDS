@@ -3896,6 +3896,14 @@ def build_ui(controller) -> None:
     maai_settings_box = QGroupBox("MaAIモデル設定")
     maai_settings_form = QFormLayout()
     maai_settings_form.addRow(QLabel("実行デバイス（MaAI共通）"), maai_device_combo)
+    controller.maai_react_only_in_dialog_check = QCheckBox("音声対話を開始していないときは相槌・頷きを出さない")
+    controller.maai_react_only_in_dialog_check.setToolTip(
+        "オンにすると、MaAIだけが起動しているときは相槌も頷きも出さず、音声対話を開始してから停止するまで出します。"
+        "MaAIの推論とプロットはそのまま動きます。\n"
+        "オフ（既定）では、MaAIが起動していれば音声対話の前後でも出します。"
+    )
+    controller.maai_react_only_in_dialog_check.stateChanged.connect(lambda _state: controller._save_app_config())
+    maai_settings_form.addRow(controller.maai_react_only_in_dialog_check)
     maai_settings_form.addRow(maai_onnx_params_box)
     maai_settings_form.addRow(maai_multi_params_box)
     maai_settings_form.addRow(maai_turn_vap_params_box)
