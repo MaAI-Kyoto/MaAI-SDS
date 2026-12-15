@@ -28,6 +28,7 @@ _SHERPA_ASR_ENGINES = frozenset({
     "sherpa-onnx",
     "qwen3-asr-onnx",
     "nemotron-onnx",
+    "kanaria-onnx",
     "parakeet-onnx",
     "sensevoice-onnx",
     "funasr-nano-onnx",

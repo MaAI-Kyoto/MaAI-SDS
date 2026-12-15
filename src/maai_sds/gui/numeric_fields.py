@@ -39,6 +39,7 @@ NUMERIC_FIELDS: dict[str, tuple[float, float, bool, str]] = {
     # スレッド数
     "asr_cohere_onnx_num_threads_edit": (1, 64, False, ""),
     "asr_funasr_nano_onnx_num_threads_edit": (1, 64, False, ""),
+    "asr_kanaria_onnx_num_threads_edit": (1, 64, False, ""),
     "asr_parakeet_onnx_num_threads_edit": (1, 64, False, ""),
     "asr_qwen3_onnx_num_threads_edit": (1, 64, False, ""),
     "asr_sensevoice_onnx_num_threads_edit": (1, 64, False, ""),

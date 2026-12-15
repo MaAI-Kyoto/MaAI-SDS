@@ -186,6 +186,7 @@ class AsrLocalEnginesMixin:
         )
         self._faster_whisper_model = None
         self._sherpa_needs_lead_silence = True
+        self._sherpa_lead_silence_sec = 0.5
 
     def _decode_with_sherpa(
         self,
@@ -208,7 +209,7 @@ class AsrLocalEnginesMixin:
         # たびにこの無音ぶんも再推論することになるので付けない。判定は各 _init_engine_* が
         # 立てる `_sherpa_needs_lead_silence` で行う。
         if self._sherpa_needs_lead_silence:
-            silence = np.zeros(int(self.sherpa_sample_rate * 0.5), dtype=np.float32)
+            silence = np.zeros(int(self.sherpa_sample_rate * self._sherpa_lead_silence_sec), dtype=np.float32)
             normalized = np.concatenate([silence, normalized])
         start_v, end_v = self._resolve_segment_bounds(start_ts, end_ts, original_sample_count)
 

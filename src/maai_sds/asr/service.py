@@ -36,6 +36,7 @@ from ..utils import to_float_or_none
 SHERPA_DECODE_ENGINES = frozenset({
     "sherpa-onnx",
     "qwen3-asr-onnx",
+    "kanaria-onnx",
     "parakeet-onnx",
     "sensevoice-onnx",
     "funasr-nano-onnx",
@@ -125,6 +126,9 @@ class ASRService(
         # k2-fsa の release tarball を展開したディレクトリを指す。中のファイル名は
         # engines_sherpa_offline._pick が解決するので、int8/fp32 を入れ替えても設定は同じ。
         # provider が 4 つとも cpu なのは実測（int8 は CUDA カーネルが効かない）。
+        kanaria_onnx_model_dir: str = "sherpa-onnx-kanaria-v1.0",
+        kanaria_onnx_num_threads: int = 8,
+        kanaria_onnx_provider: str = "cpu",
         parakeet_onnx_model_dir: str = "sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8",
         parakeet_onnx_num_threads: int = 8,
         parakeet_onnx_provider: str = "cpu",
@@ -276,6 +280,9 @@ class ASRService(
         self.qwen3_onnx_language = (qwen3_onnx_language or "").strip()
         # sherpa-onnx OfflineRecognizer 系（ディレクトリの実在確認は各 _init_engine_* 側。
         # モデル未取得のエンジンを選んでいなくても ASRService は作れる必要があるため）
+        self.kanaria_onnx_model_dir = self._resolve_model_path(kanaria_onnx_model_dir)
+        self.kanaria_onnx_num_threads = max(1, min(int(kanaria_onnx_num_threads), 32))
+        self.kanaria_onnx_provider = (kanaria_onnx_provider or "cpu").strip() or "cpu"
         self.parakeet_onnx_model_dir = self._resolve_model_path(parakeet_onnx_model_dir)
         self.parakeet_onnx_num_threads = max(1, min(int(parakeet_onnx_num_threads), 32))
         self.parakeet_onnx_provider = (parakeet_onnx_provider or "cpu").strip() or "cpu"
@@ -421,6 +428,7 @@ class ASRService(
         # 再推論するオフライン系（qwen3 / parakeet / sensevoice / funasr-nano / cohere）は
         # その無音ぶんだけ毎回重くなるだけなので、各 _init_engine_* が False にする。
         self._sherpa_needs_lead_silence = True
+        self._sherpa_lead_silence_sec = 0.5
         self._nemotron = None
         self._nemotron_proc = None
         self._nemotron_log_fp = None
@@ -704,6 +712,7 @@ class ASRService(
             "faster-whisper": self._init_engine_faster_whisper,
             "sherpa-onnx": self._init_engine_sherpa_onnx,
             "qwen3-asr-onnx": self._init_engine_qwen3_onnx,
+            "kanaria-onnx": self._init_engine_kanaria_onnx,
             "parakeet-onnx": self._init_engine_parakeet_onnx,
             "sensevoice-onnx": self._init_engine_sensevoice_onnx,
             "funasr-nano-onnx": self._init_engine_funasr_nano_onnx,

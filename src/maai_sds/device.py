@@ -123,6 +123,7 @@ GPU_ONLY_CHOICES: dict[str, tuple[str, ...]] = {
     "asr_compute_type_combo": ("int8_float16", "float16"),
     "asr_sherpa_provider_combo": ("GPU (cuda)",),
     "asr_qwen3_onnx_provider_combo": ("GPU (cuda)",),
+    "asr_kanaria_onnx_provider_combo": ("GPU (cuda)",),
     "asr_parakeet_onnx_provider_combo": ("GPU (cuda)",),
     "asr_sensevoice_onnx_provider_combo": ("GPU (cuda)",),
     "asr_funasr_nano_onnx_provider_combo": ("GPU (cuda)",),

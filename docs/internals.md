@@ -285,7 +285,7 @@ ASR ワーカーは `--config-json` で設定を受け取る。GUI では `gui/c
 
 | キー | 内容 |
 |---|---|
-| `asr_engine` | `sherpa-onnx`・`faster-whisper`・`qwen3-asr`・`nemotron-asr`・`external-asr-tcp`・`chirp3-asr` など（Chirp のモデル名 `chirp_3` は別のフィールドで指定）。GUI のエンジン選択に表示するのは `chirp3-asr` を除く 12 種（`sherpa-onnx`・`qwen3-asr-onnx`・`nemotron-onnx`・`sensevoice-onnx`・`parakeet-onnx`・`cohere-asr-onnx`・`funasr-nano-onnx`・`speechcpp-asr`・`faster-whisper`・`qwen3-asr`・`nemotron-asr`・`external-asr-tcp`） |
+| `asr_engine` | `sherpa-onnx`・`faster-whisper`・`qwen3-asr`・`nemotron-asr`・`external-asr-tcp`・`chirp3-asr` など（Chirp のモデル名 `chirp_3` は別のフィールドで指定）。GUI のエンジン選択に表示するのは `chirp3-asr` を除く 13 種（`sherpa-onnx`・`kanaria-onnx`・`qwen3-asr-onnx`・`nemotron-onnx`・`sensevoice-onnx`・`parakeet-onnx`・`cohere-asr-onnx`・`funasr-nano-onnx`・`speechcpp-asr`・`faster-whisper`・`qwen3-asr`・`nemotron-asr`・`external-asr-tcp`） |
 | `vad_backend` | `maai` / `silero`。発話区間の切り出しと特徴抽出に影響 |
 | `turn_backend` | `maai` / `smart-turn`。ターン確率の算出元 |
 | `nonstream_pseudo_enabled` / `nonstream_pseudo_chunk_sec` | 非ストリーミングのエンジンの疑似ストリーミング |
@@ -367,7 +367,7 @@ Silero / MaAI が必要とする長さへの再チャンク化は `ASRService` �
 
 | `asr_engine` | メインループ | 推論 |
 |--------------|----------------|------|
-| `sherpa-onnx`・`qwen3-asr-onnx`・`sensevoice-onnx`・`parakeet-onnx`・`cohere-asr-onnx`・`funasr-nano-onnx` | `_vad_loop` + `_asr_loop` | sherpa-onnx の `OfflineRecognizer`（発話区間単位の非ストリーミング認識） |
+| `sherpa-onnx`・`kanaria-onnx`・`qwen3-asr-onnx`・`sensevoice-onnx`・`parakeet-onnx`・`cohere-asr-onnx`・`funasr-nano-onnx` | `_vad_loop` + `_asr_loop` | sherpa-onnx の `OfflineRecognizer`（発話区間単位の非ストリーミング認識） |
 | `speechcpp-asr` | `_vad_loop` + `_asr_loop` | speech.cpp のワーカーへ発話全体を渡す方式。デコード処理は sherpa-onnx 系と共通 |
 | `faster-whisper` | `_vad_loop` + `_asr_loop` | バッチ推論 |
 | `qwen3-asr` | `_qwen_stream_loop` のみ（内部で `_qwen_stream_ws_loop` を実行し、失敗時は再試行）。VAD はループ内で実行 | HTTP / WebSocket のセッション |
@@ -376,8 +376,8 @@ Silero / MaAI が必要とする長さへの再チャンク化は `ASRService` �
 | `chirp3-asr` | `_chirp3_stream_loop` のみ | Google Cloud Speech-to-Text V2 によるストリーミング認識 |
 | `external-asr-tcp` | `_external_asr_audio_send_loop` + `_external_asr_tcp_loop` | 外部サーバーへの音声転送 |
 
-`SHERPA_DECODE_ENGINES` は `sherpa-onnx`・`qwen3-asr-onnx`・`parakeet-onnx`・`sensevoice-onnx`・`funasr-nano-onnx`・
-`cohere-asr-onnx`・`speechcpp-asr` の 7 種である。
+`SHERPA_DECODE_ENGINES` は `sherpa-onnx`・`kanaria-onnx`・`qwen3-asr-onnx`・`parakeet-onnx`・`sensevoice-onnx`・`funasr-nano-onnx`・
+`cohere-asr-onnx`・`speechcpp-asr` の 8 種である。
 
 ターン検出による追加スレッドは次のとおり。
 
@@ -481,7 +481,7 @@ Silero / MaAI が必要とする長さへの再チャンク化は `ASRService` �
 | エンジン | 関数 | 内容 |
 |---|---|---|
 | `faster-whisper` | `_decode_with_faster_whisper()`（`asr/engines_local.py`） | `transcribe` のセグメントごとに `_publish_result`。セグメントの相対時刻を `start_ts` / `end_ts` に加算して絶対時刻に変換し、`segment_start_ts` / `segment_end_ts` を付けて出力 |
-| `SHERPA_DECODE_ENGINES`（sherpa-onnx 系・speech.cpp） | `_decode_with_sherpa()`（`asr/engines_local.py`） | `_sherpa_needs_lead_silence` が立つエンジン（`sherpa-onnx` の ReazonSpeech zipformer）では先頭の安定化のため 0.5 秒の無音を付加してデコード。発話全体を再推論する他のエンジンには付加しない。`decode_stream` の結果を 1 本のテキストとして `_publish_result` |
+| `SHERPA_DECODE_ENGINES`（sherpa-onnx 系・speech.cpp） | `_decode_with_sherpa()`（`asr/engines_local.py`） | `_sherpa_needs_lead_silence` が立つエンジンでは先頭の安定化のため無音を付加してデコード（`sherpa-onnx` の ReazonSpeech zipformer は 0.5 秒、`kanaria-onnx` は 0.32 秒）。発話全体を再推論する他のエンジンには付加しない。`decode_stream` の結果を 1 本のテキストとして `_publish_result` |
 
 #### `_publish_result`
 

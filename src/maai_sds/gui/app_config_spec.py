@@ -77,6 +77,8 @@ APP_CONFIG_FIELDS: tuple[tuple[str, str, str, bool, object, object, str, object]
     ('asr_nemotron_onnx_tokens', 'asr_nemotron_onnx_tokens_edit', 'text', False, None, '', 'setText', None),
     ('asr_nemotron_python', 'asr_nemotron_python_edit', 'text', False, None, '.venv_nemotron/Scripts/python.exe', 'setText', None),
     ('asr_nemotron_window_sec', 'asr_nemotron_window_sec_edit', 'text', False, None, '15.0', 'setText', None),
+    ('asr_kanaria_onnx_dir', 'asr_kanaria_onnx_dir_edit', 'text', False, None, 'sherpa-onnx-kanaria-v1.0', 'setText', None),
+    ('asr_kanaria_onnx_num_threads', 'asr_kanaria_onnx_num_threads_edit', 'text', False, None, '8', 'setText', None),
     ('asr_parakeet_onnx_dir', 'asr_parakeet_onnx_dir_edit', 'text', False, None, 'sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8', 'setText', None),
     ('asr_parakeet_onnx_num_threads', 'asr_parakeet_onnx_num_threads_edit', 'text', False, None, '8', 'setText', None),
     ('asr_qwen3_onnx_conv_frontend', 'asr_qwen3_onnx_conv_frontend_edit', 'text', False, None, 'sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/conv_frontend.onnx', 'setText', None),

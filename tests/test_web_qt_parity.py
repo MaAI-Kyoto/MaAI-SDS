@@ -150,6 +150,7 @@ class WebQtParityTests(unittest.TestCase):
         expected = {
             "asr_sherpa_provider_combo": ["cpu", "cuda"],
             "asr_qwen3_onnx_provider_combo": ["cpu", "cuda"],
+            "asr_kanaria_onnx_provider_combo": ["cpu", "cuda"],
             "asr_parakeet_onnx_provider_combo": ["cpu", "cuda"],
             "asr_sensevoice_onnx_provider_combo": ["cpu", "cuda"],
             "asr_funasr_nano_onnx_provider_combo": ["cpu", "cuda"],

@@ -698,6 +698,10 @@ def build_asr_config_dict(cfg: dict) -> dict[str, object]:
         # sherpa-onnx OfflineRecognizer 系。既定値は ASRService のコンストラクタと同じ
         # （= k2-fsa release tarball を展開したディレクトリ名）。provider が cpu 固定寄りな
         # 理由と ITN を既定 True にしている根拠は asr/engines_sherpa_offline.py の冒頭。
+        "kanaria_onnx_model_dir": cfg_str(cfg, "asr_kanaria_onnx_dir", "sherpa-onnx-kanaria-v1.0") or "sherpa-onnx-kanaria-v1.0",
+        "kanaria_onnx_provider": _device(
+            cfg_str(cfg, "asr_kanaria_onnx_provider", "cpu") or "cpu", label="kanaria-onnx"),
+        "kanaria_onnx_num_threads": cfg_int(cfg, "asr_kanaria_onnx_num_threads", 8),
         "parakeet_onnx_model_dir": cfg_str(
             cfg, "asr_parakeet_onnx_dir", "sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8"
         )

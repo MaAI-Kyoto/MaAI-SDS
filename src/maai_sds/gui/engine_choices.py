@@ -46,6 +46,7 @@ def _grouped(groups: tuple[tuple[str, tuple[EngineChoice, ...]], ...]) -> tuple[
 ASR_ENGINE_CHOICES: tuple[EngineChoice, ...] = _grouped((
     ("sherpa-onnx", (
         EngineChoice("ReazonSpeech k2（sherpa-onnx）", "sherpa-onnx"),
+        EngineChoice("Kanaria v1.0（sherpa-onnx）", "kanaria-onnx"),
         EngineChoice("Qwen3-ASR（sherpa-onnx）", "qwen3-asr-onnx"),
         EngineChoice("Parakeet TDT-CTC ja（sherpa-onnx）", "parakeet-onnx"),
         EngineChoice("Nemotron 3.5 streaming（sherpa-onnx）", "nemotron-onnx"),

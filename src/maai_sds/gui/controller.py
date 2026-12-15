@@ -4200,6 +4200,9 @@ class MMDAgentController(
                 return 128
 
         return {
+            "kanaria_onnx_model_dir": _text("asr_kanaria_onnx_dir_edit", "sherpa-onnx-kanaria-v1.0"),
+            "kanaria_onnx_num_threads": _threads("asr_kanaria_onnx_num_threads_edit"),
+            "kanaria_onnx_provider": self._sherpa_offline_provider("asr_kanaria_onnx_provider_combo"),
             "parakeet_onnx_model_dir": _text(
                 "asr_parakeet_onnx_dir_edit", "sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8"),
             "parakeet_onnx_num_threads": _threads("asr_parakeet_onnx_num_threads_edit"),

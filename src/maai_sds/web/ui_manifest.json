@@ -13,7 +13,8 @@
       "sensevoice-onnx": 8,
       "funasr-nano-onnx": 9,
       "cohere-asr-onnx": 10,
-      "speechcpp-asr": 11
+      "speechcpp-asr": 11,
+      "kanaria-onnx": 12
     },
     "llm_test_window": {
       "LM Studio": 0,
@@ -802,6 +803,13 @@
                       "subs": []
                     },
                     {
+                      "value": "kanaria-onnx",
+                      "label": "Kanaria v1.0（sherpa-onnx）",
+                      "group": "sherpa-onnx",
+                      "engine": "kanaria-onnx",
+                      "subs": []
+                    },
+                    {
                       "value": "qwen3-asr-onnx",
                       "label": "Qwen3-ASR（sherpa-onnx）",
                       "group": "sherpa-onnx",
@@ -990,6 +998,7 @@
                   "kind": "combo",
                   "items": [
                     "sherpa-onnx",
+                    "kanaria-onnx",
                     "qwen3-asr-onnx",
                     "parakeet-onnx",
                     "nemotron-onnx",
@@ -1012,6 +1021,7 @@
                   "kind": "combo",
                   "items": [
                     "sherpa-onnx",
+                    "kanaria-onnx",
                     "qwen3-asr-onnx",
                     "parakeet-onnx",
                     "nemotron-onnx",
@@ -2896,6 +2906,69 @@
                   "kind": "line",
                   "value": "",
                   "password": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "__stack__12",
+          "stack_index": 12,
+          "rows": [
+            {
+              "label": "モデルディレクトリ",
+              "widgets": [
+                {
+                  "attr": "asr_kanaria_onnx_dir_edit",
+                  "config_key": "asr_kanaria_onnx_dir",
+                  "scope": "app",
+                  "tooltip": "Kanaria v1.0のモデルを置いたディレクトリです。fp32のencoder.onnxも同じ場所に置くと、実行デバイスをGPUにしたときにそちらを使います。",
+                  "kind": "line",
+                  "value": "sherpa-onnx-kanaria-v1.0",
+                  "password": false
+                }
+              ]
+            },
+            {
+              "label": "実行デバイス",
+              "widgets": [
+                {
+                  "attr": "asr_kanaria_onnx_provider_combo",
+                  "config_key": "asr_kanaria_onnx_provider",
+                  "scope": "app",
+                  "tooltip": "配布されているint8モデルはdynamic量子化でCUDAカーネルが効かないため、実測ではCPUの方が速く、最悪遅延も安定します（既定はCPU）。fp32に差し替えた場合のみGPUを検討してください。",
+                  "kind": "combo",
+                  "items": [
+                    {
+                      "value": "cpu",
+                      "label": "CPU"
+                    },
+                    {
+                      "value": "cuda",
+                      "label": "GPU (cuda)"
+                    }
+                  ],
+                  "value": "cpu"
+                }
+              ]
+            },
+            {
+              "label": "スレッド数",
+              "widgets": [
+                {
+                  "attr": "asr_kanaria_onnx_num_threads_edit",
+                  "config_key": "asr_kanaria_onnx_num_threads",
+                  "scope": "app",
+                  "tooltip": "範囲：1〜64",
+                  "kind": "line",
+                  "value": "8",
+                  "password": false,
+                  "numeric": {
+                    "min": 1,
+                    "max": 64,
+                    "decimals": false,
+                    "note": null
+                  }
                 }
               ]
             }

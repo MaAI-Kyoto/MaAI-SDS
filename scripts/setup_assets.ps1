@@ -243,6 +243,37 @@ function Invoke-ParakeetJaModel {
     Get-SherpaTarball "sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8.tar.bz2" "model.int8.onnx"
 }
 
+# Kanaria v1.0（Parakeet 社、Apache-2.0）。Hugging Face の版を固定し、SHA-256 で確かめる。
+function Invoke-KanariaModel {
+    Write-Step "Kanaria v1.0 ONNX（kanaria-onnx）"
+    $dir = Join-Path $projectRoot "sherpa-onnx-kanaria-v1.0"
+    $base = "https://huggingface.co/Parakeet-Inc/kanaria/resolve/f3a3e7d8d36931e281bebc41764d705b64895339/onnx/v1_0"
+    $files = [ordered]@{
+        "encoder.q8.onnx" = "462b7554baad4a64ec9272cfe5126904c296c5be7e6ca6ada9aa4709d33af115"
+        "decoder.onnx" = "c707b1ec5a984187731492ffe7fdcf71d07c3100d00994df95407dd0814b456b"
+        "joiner.onnx" = "d5adbd7cc44de800307c89b55dfc3f6aa7888b071c553e367618c563d5f9071e"
+        "tokens.txt" = "591d1ef10411dda0bda1d01c3d7f17d3e6b9bdf4127b617186fae724fd1ba254"
+    }
+    foreach ($name in $files.Keys) {
+        $target = Join-Path $dir $name
+        if ((Test-Path -LiteralPath $target) -and
+            (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLower() -eq $files[$name]) {
+            Write-Ok "既にあるためスキップ: $target"
+            continue
+        }
+        $tmp = Join-Path $tmpRoot "kanaria-$name"
+        Invoke-Download "$base/$name" $tmp
+        $hash = (Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash.ToLower()
+        if ($hash -ne $files[$name]) {
+            Remove-Item -LiteralPath $tmp -Force
+            throw "Kanaria の $name の SHA-256 が違います: $hash（期待値 $($files[$name])）"
+        }
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        Move-Item -LiteralPath $tmp -Destination $target -Force
+    }
+    Write-Ok "配置完了: $dir"
+}
+
 function Invoke-SenseVoiceModel {
     Write-Step "SenseVoiceSmall ONNX（sensevoice-onnx）"
     # **2024-07-17 を使うこと**。同じ命名の 2025-09-09 は ASLP-lab/WSYue-ASR の広東語
@@ -929,6 +960,7 @@ if ($Only -ne "") {
         "NemotronOnnxModels"    { Invoke-NemotronOnnxModels }
         "SherpaPrebuilt"        { Invoke-SherpaPrebuilt }
         "VoicevoxApp"      { Invoke-VoicevoxApp }
+        "KanariaModel"     { Invoke-KanariaModel }
         "ParakeetJaModel"  { Invoke-ParakeetJaModel }
         "SenseVoiceModel"  { Invoke-SenseVoiceModel }
         "SpeechCppRuntime"      { Invoke-SpeechCppRuntime }

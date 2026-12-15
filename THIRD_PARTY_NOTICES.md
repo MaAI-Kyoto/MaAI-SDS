@@ -85,6 +85,7 @@ GUI には PySide6（LGPL-3.0）を使用しており、PyQt6（GPL）は使用�
 | エンジン | モデル | ライセンス |
 |---|---|---|
 | sherpa-onnx | ReazonSpeech k2 v2 | Apache-2.0 |
+| kanaria-onnx | Parakeet-Inc/kanaria（ReazonSpeech k2 v2 と ModernBERT-Ja-70M から初期化） | Apache-2.0（ModernBERT-Ja-70M は MIT） |
 | sensevoice-onnx | FunAudioLLM/SenseVoiceSmall | 独自（FunASR Model License） |
 | funasr-nano-onnx | FunAudioLLM/Fun-ASR-Nano-2512 | Apache-2.0 |
 | parakeet-onnx | nvidia/parakeet-tdt_ctc-0.6b-ja | CC BY 4.0 |

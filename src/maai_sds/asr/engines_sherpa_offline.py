@@ -1,13 +1,13 @@
-"""sherpa-onnx の OfflineRecognizer だけで完結する 4 エンジン。
+"""sherpa-onnx の OfflineRecognizer だけで完結する 5 エンジン。
 
-`parakeet-onnx` / `sensevoice-onnx` / `funasr-nano-onnx` / `cohere-asr-onnx` は、
+`kanaria-onnx` / `parakeet-onnx` / `sensevoice-onnx` / `funasr-nano-onnx` / `cohere-asr-onnx` は、
 どれも「発話全体を 1 回投げて全文を受け取る」非ストリーミング認識で、デコードは
 既存の `_decode_with_sherpa`（`engines_local.py`）をそのまま共有する。ここが持つのは
 モデルの読み込み（ファクトリの選択と引数）だけなので、1 ファイルにまとめてある。
 
 ## 設定はファイルではなくディレクトリで持つ
 
-4 つとも k2-fsa の release tarball を展開しただけの**決まったレイアウト**で配布される
+Kanaria 以外の 4 つは k2-fsa の release tarball を展開しただけの**決まったレイアウト**で配布される
 （`model.int8.onnx` + `tokens.txt` 等）。既存の sherpa/qwen3/nemotron エンジンのように
 ファイルを 1 本ずつ設定させると項目が 12 個に増えるだけで、実際には全部同じ
 ディレクトリを指すことになる。ここでは**ディレクトリ 1 つ**を設定させ、中の
@@ -17,9 +17,12 @@
 ## 先頭無音を足さない
 
 `sherpa-onnx` エンジン（ReazonSpeech zipformer）は先頭 0.5 秒の無音で立ち上がりが
-安定するが、ここの 4 つは疑似ストリーミングのたびに発話全体を再推論するため、
+安定するが、ここのエンジン（Kanaria 以外）は疑似ストリーミングのたびに発話全体を再推論するため、
 無音を足すとその分だけ毎回余計に重くなる（`qwen3-asr-onnx` が同じ理由で足していない）。
 判定は `_sherpa_needs_lead_silence` で行う。
+Kanaria も同じ zipformer 系で、会話 1000 区間の CER は無音の有無でほぼ変わらない（0.088 と 0.087。
+ReazonSpeech は 0.227 と 0.144）。ただし VAD で切った区間では、文頭の無声の音を聞き誤ることがあり
+（「人気（ひとけ）のない」→「どけのない」）、先頭に 0.32 秒足すと直った。1 回 約 4 ms の増加で済むので足す。
 
 ## 実測に基づく既定値（JSUT 20 発話 / CPU 8 スレッド。README の表と同じ条件）
 
@@ -134,6 +137,40 @@ class AsrSherpaOfflineEnginesMixin:
             provider=self.parakeet_onnx_provider,
         )
         self._after_sherpa_offline_init()
+
+    # ------------------------------------------------------------------- Kanaria
+    def _init_engine_kanaria_onnx(self) -> None:
+        """Parakeet 社の Kanaria v1.0（262M の RNN-T。ReazonSpeech k2-v2 から追加学習）。
+
+        配布物は k2-fsa の release tarball ではなく Hugging Face のファイルで、int8 の名前も
+        `encoder.q8.onnx` と違う。decoder・joiner・tokens は int8 と fp32 で共通。
+        """
+        sherpa_onnx = self._import_sherpa_onnx()
+        label = "Kanaria v1.0"
+        root = self._sherpa_offline_model_dir(label, self.kanaria_onnx_model_dir)
+        files = self._require_files(label, root, {
+            "encoder": _pick_quant(root, self.kanaria_onnx_provider, "encoder.q8.onnx", "encoder.onnx"),
+            "decoder": _pick(root, "decoder.onnx"),
+            "joiner": _pick(root, "joiner.onnx"),
+            "tokens": _pick(root, "tokens.txt"),
+        })
+        self._log(
+            f"kanaria-onnx: loading sherpa-onnx {self._sherpa_onnx_version_str()} "
+            f"provider={self.kanaria_onnx_provider} threads={self.kanaria_onnx_num_threads} "
+            f"encoder={Path(files['encoder']).name} dir={root.name}"
+        )
+        self._sherpa_recognizer = sherpa_onnx.OfflineRecognizer.from_transducer(
+            encoder=files["encoder"],
+            decoder=files["decoder"],
+            joiner=files["joiner"],
+            tokens=files["tokens"],
+            num_threads=self.kanaria_onnx_num_threads,
+            provider=self.kanaria_onnx_provider,
+        )
+        self._after_sherpa_offline_init()
+        # 公式のアプリ（Parapper）と同じ長さ。冒頭の docstring を参照
+        self._sherpa_needs_lead_silence = True
+        self._sherpa_lead_silence_sec = 0.32
 
     # ----------------------------------------------------------------- SenseVoice
     def _init_engine_sensevoice_onnx(self) -> None:

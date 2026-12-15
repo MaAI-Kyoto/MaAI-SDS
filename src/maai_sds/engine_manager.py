@@ -107,6 +107,17 @@ _ENGINE_DEFINITIONS = (
     # sherpa-onnx OfflineRecognizer 系。sherpa-onnx 本体は asr-sherpa の extra で入るので、
     # ここで要るのは各モデルの取得だけ（probe_paths は展開済みかどうかの判定）。
     EngineInfo(
+        "asr-kanaria", "Kanaria v1.0（sherpa-onnx）", "asr-sherpa", "sherpa_onnx",
+        setup_steps=("KanariaModel",),
+        probe_paths=(
+            "sherpa-onnx-kanaria-v1.0/encoder.q8.onnx",
+            "sherpa-onnx-kanaria-v1.0/decoder.onnx",
+            "sherpa-onnx-kanaria-v1.0/joiner.onnx",
+            "sherpa-onnx-kanaria-v1.0/tokens.txt",
+        ),
+        download_gb=0.3,
+    ),
+    EngineInfo(
         "asr-sensevoice", "SenseVoiceSmall（sherpa-onnx）", "asr-sherpa", "sherpa_onnx",
         setup_steps=("SenseVoiceModel",),
         probe_paths=("sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/model.int8.onnx",),

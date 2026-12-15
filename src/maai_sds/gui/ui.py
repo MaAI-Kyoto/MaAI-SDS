@@ -1065,13 +1065,24 @@ def _build_initial_widgets(controller):
     controller.asr_qwen3_onnx_num_threads_edit.setToolTip(
         "ONNXのCPUスレッド数です。int8＋CPUは8、fp32＋GPUは2を推奨します。"
     )
-    # sherpa-onnx OfflineRecognizer 系（parakeet / sensevoice / funasr-nano / cohere）。
+    # sherpa-onnx OfflineRecognizer 系（kanaria / parakeet / sensevoice / funasr-nano / cohere）。
     # 4 つとも k2-fsa の release tarball を展開した**ディレクトリ**を指す（中のファイル名は
     # asr/engines_sherpa_offline._pick が解決するので int8/fp32 で設定を変えなくてよい）。
     _SHERPA_OFFLINE_PROVIDER_TIP = (
         "配布されているint8モデルはdynamic量子化でCUDAカーネルが効かないため、"
         "実測ではCPUの方が速く、最悪遅延も安定します（既定はCPU）。fp32に差し替えた場合のみGPUを検討してください。"
     )
+    controller.asr_kanaria_onnx_dir_edit = QLineEdit("sherpa-onnx-kanaria-v1.0")
+    controller.asr_kanaria_onnx_dir_edit.setToolTip(
+        "Kanaria v1.0のモデルを置いたディレクトリです。fp32のencoder.onnxも同じ場所に置くと、"
+        "実行デバイスをGPUにしたときにそちらを使います。"
+    )
+    controller.asr_kanaria_onnx_provider_combo = QComboBox()
+    controller.asr_kanaria_onnx_provider_combo.addItem("CPU", "cpu")
+    controller.asr_kanaria_onnx_provider_combo.addItem("GPU (cuda)", "cuda")
+    controller.asr_kanaria_onnx_provider_combo.setToolTip(_SHERPA_OFFLINE_PROVIDER_TIP)
+    controller.asr_kanaria_onnx_num_threads_edit = QLineEdit("8")
+
     controller.asr_parakeet_onnx_dir_edit = QLineEdit("sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8")
     controller.asr_parakeet_onnx_dir_edit.setToolTip(
         "Parakeet TDT-CTC 0.6B日本語モデルの展開先ディレクトリです。k2-fsaの配布物はCTCブランチのみで、"
@@ -1824,6 +1835,8 @@ def build_ui(controller) -> None:
     )
     controller.asr_qwen3_onnx_num_threads_edit.editingFinished.connect(controller._save_app_config)
     for _sherpa_offline_edit in (
+        controller.asr_kanaria_onnx_dir_edit,
+        controller.asr_kanaria_onnx_num_threads_edit,
         controller.asr_parakeet_onnx_dir_edit,
         controller.asr_parakeet_onnx_num_threads_edit,
         controller.asr_sensevoice_onnx_dir_edit,
@@ -1839,6 +1852,7 @@ def build_ui(controller) -> None:
     ):
         _sherpa_offline_edit.editingFinished.connect(controller._save_app_config)
     for _sherpa_offline_combo in (
+        controller.asr_kanaria_onnx_provider_combo,
         controller.asr_parakeet_onnx_provider_combo,
         controller.asr_sensevoice_onnx_provider_combo,
         controller.asr_funasr_nano_onnx_provider_combo,
@@ -2343,7 +2357,7 @@ def build_ui(controller) -> None:
     asr_nemotron_onnx_page.setLayout(asr_nemotron_onnx_form)
     controller.asr_nemotron_onnx_settings_box = asr_nemotron_onnx_page
 
-    # sherpa-onnx OfflineRecognizer 系の 4 ページ。項目構成がほぼ同じなので組み立ても共通化する
+    # sherpa-onnx OfflineRecognizer 系の 5 ページ。項目構成がほぼ同じなので組み立ても共通化する
     # （個別に書くと 4 倍の near-duplicate になるだけで、読むときの手掛かりも増えない）。
     def _add_sherpa_offline_page(dir_edit, provider_combo, threads_edit, extra_rows):
         form = QFormLayout()
@@ -2356,6 +2370,12 @@ def build_ui(controller) -> None:
         page.setLayout(form)
         return page
 
+    asr_kanaria_onnx_page = _add_sherpa_offline_page(
+        controller.asr_kanaria_onnx_dir_edit,
+        controller.asr_kanaria_onnx_provider_combo,
+        controller.asr_kanaria_onnx_num_threads_edit,
+        [],
+    )
     asr_parakeet_onnx_page = _add_sherpa_offline_page(
         controller.asr_parakeet_onnx_dir_edit,
         controller.asr_parakeet_onnx_provider_combo,
@@ -2385,6 +2405,7 @@ def build_ui(controller) -> None:
          ("句読点", controller.asr_cohere_onnx_punct_check),
          ("ITN（数字表記）", controller.asr_cohere_onnx_itn_check)],
     )
+    controller.asr_kanaria_onnx_settings_box = asr_kanaria_onnx_page
     controller.asr_parakeet_onnx_settings_box = asr_parakeet_onnx_page
     asr_speechcpp_form = QFormLayout()
     asr_speechcpp_form.addRow(QLabel("モデル"), controller.asr_speechcpp_model_combo)
@@ -2415,6 +2436,7 @@ def build_ui(controller) -> None:
         ("funasr-nano-onnx", asr_funasr_nano_onnx_page),
         ("cohere-asr-onnx", asr_cohere_onnx_page),
         ("speechcpp-asr", asr_speechcpp_page),
+        ("kanaria-onnx", asr_kanaria_onnx_page),
     ]
     for _name, _page in asr_engine_pages:
         asr_engine_stack.addWidget(_page)

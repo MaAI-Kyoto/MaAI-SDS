@@ -410,6 +410,35 @@ invoke_smart_turn() {
     ok "配置完了: ${target}"
 }
 
+# Kanaria v1.0（Parakeet 社、Apache-2.0）。Hugging Face の版を固定し、SHA-256 で確かめる。
+invoke_kanaria_model() {
+    step "Kanaria v1.0 ONNX（kanaria-onnx）"
+    local dir="${PROJECT_ROOT}/sherpa-onnx-kanaria-v1.0"
+    local base="https://huggingface.co/Parakeet-Inc/kanaria/resolve/f3a3e7d8d36931e281bebc41764d705b64895339/onnx/v1_0"
+    local name sum got tmp
+    mkdir -p "${TMP_ROOT}" "$dir"
+    while read -r name sum; do
+        if [ -f "${dir}/${name}" ] && [ "$(sha256_of "${dir}/${name}")" = "$sum" ]; then
+            ok "既にあるためスキップ: ${dir}/${name}"
+            continue
+        fi
+        tmp="${TMP_ROOT}/kanaria-${name}"
+        download "${base}/${name}" "$tmp" </dev/null
+        got="$(sha256_of "$tmp")"
+        if [ "$got" != "$sum" ]; then
+            rm -f "$tmp"
+            die "Kanaria の ${name} の SHA-256 が違います: ${got}（期待値 ${sum}）"
+        fi
+        mv -f "$tmp" "${dir}/${name}"
+    done <<'FILES'
+encoder.q8.onnx 462b7554baad4a64ec9272cfe5126904c296c5be7e6ca6ada9aa4709d33af115
+decoder.onnx c707b1ec5a984187731492ffe7fdcf71d07c3100d00994df95407dd0814b456b
+joiner.onnx d5adbd7cc44de800307c89b55dfc3f6aa7888b071c553e367618c563d5f9071e
+tokens.txt 591d1ef10411dda0bda1d01c3d7f17d3e6b9bdf4127b617186fae724fd1ba254
+FILES
+    ok "配置完了: ${dir}"
+}
+
 invoke_sensevoice_model() {
     step "SenseVoiceSmall ONNX（sensevoice-onnx）"
     # **2024-07-17 を使うこと**。同名の 2025-09-09 は広東語ファインチューンで、
@@ -888,6 +917,7 @@ run_step() {
         SpeechCppIrodoriModel) invoke_speechcpp_irodori_model ;;
         SpeechCppIrodoriYomiModel) invoke_speechcpp_irodori_yomi_model ;;
         SpeechCppIrodoriV5Model) invoke_speechcpp_irodori_v5_model ;;
+        KanariaModel)      invoke_kanaria_model ;;
         ParakeetJaModel)   invoke_parakeet_ja_model ;;
         FunAsrNanoModel)   invoke_funasr_nano_model ;;
         CohereAsrModel)    invoke_cohere_asr_model ;;

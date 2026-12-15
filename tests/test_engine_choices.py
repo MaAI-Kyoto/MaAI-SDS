@@ -24,7 +24,7 @@ except ImportError:  # pragma: no cover
 
 _REPO = Path(__file__).resolve().parents[1]
 # 以前の一覧（保存値）。どれも新しい一覧から選べること。
-_OLD_ASR = {"sherpa-onnx", "qwen3-asr-onnx", "nemotron-onnx", "sensevoice-onnx", "parakeet-onnx",
+_OLD_ASR = {"sherpa-onnx", "qwen3-asr-onnx", "nemotron-onnx", "sensevoice-onnx", "parakeet-onnx", "kanaria-onnx",
             "cohere-asr-onnx", "funasr-nano-onnx", "speechcpp-asr", "faster-whisper", "qwen3-asr",
             "nemotron-asr", "external-asr-tcp"}
 _OLD_TTS = {"VOICEVOX", "VOICEVOX-Core", "Kokoro-RealtimeTTS", "Qwen3-TTS-CPP", "LFM2.5-Audio",

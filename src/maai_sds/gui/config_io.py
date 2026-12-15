@@ -371,6 +371,7 @@ class AppConfigIOMixin:
             # 読み込みを書いていなかったが、宣言テーブルは保存にしか使われておらず、起動のたびに
             # 既定値へ戻っていた。
             for _key in (
+                "asr_kanaria_onnx_dir", "asr_kanaria_onnx_num_threads",
                 "asr_parakeet_onnx_dir", "asr_parakeet_onnx_num_threads",
                 "asr_sensevoice_onnx_dir", "asr_sensevoice_onnx_num_threads", "asr_sensevoice_onnx_language",
                 "asr_funasr_nano_onnx_dir", "asr_funasr_nano_onnx_num_threads",
@@ -381,6 +382,7 @@ class AppConfigIOMixin:
                 self._apply_app_config_field(cfg, _key)
             # 宣言テーブルに載らない combo / checkbox（既定は全て CPU / 有効）。
             for _key, _attr in (
+                ("asr_kanaria_onnx_provider", "asr_kanaria_onnx_provider_combo"),
                 ("asr_parakeet_onnx_provider", "asr_parakeet_onnx_provider_combo"),
                 ("asr_sensevoice_onnx_provider", "asr_sensevoice_onnx_provider_combo"),
                 ("asr_funasr_nano_onnx_provider", "asr_funasr_nano_onnx_provider_combo"),
@@ -796,6 +798,7 @@ class AppConfigIOMixin:
             "asr_qwen3_onnx_provider": self._qwen3_onnx_provider(),
             "asr_qwen3_onnx_num_threads": str(self._qwen3_onnx_num_threads()),
             "asr_sherpa_provider": self._sherpa_offline_provider("asr_sherpa_provider_combo"),
+            "asr_kanaria_onnx_provider": self._sherpa_offline_provider("asr_kanaria_onnx_provider_combo"),
             "asr_parakeet_onnx_provider": self._sherpa_offline_provider("asr_parakeet_onnx_provider_combo"),
             "asr_sensevoice_onnx_provider": self._sherpa_offline_provider("asr_sensevoice_onnx_provider_combo"),
             "asr_funasr_nano_onnx_provider": self._sherpa_offline_provider("asr_funasr_nano_onnx_provider_combo"),
