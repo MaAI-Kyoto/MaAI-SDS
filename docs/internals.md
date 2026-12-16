@@ -774,7 +774,7 @@ UI の入口は `send_llm_test_chat()` である。
 | 区分 | 担当 |
 |---|---|
 | ブリッジ型エンジン（`VOICEVOX` / `TEMPLATE`） | 対話サーバー内の `TTSBridge` が HTTP で呼び出す（Controller は `send_to_tts_bridge` を送るのみ）。`tts/playback_service.py` の `BRIDGE_BACKED_ENGINES` |
-| ワーカー型エンジン（`Qwen3-TTS-CPP` / `LFM2.5-Audio` / `VOICEVOX-Core` / `Kokoro-RealtimeTTS` / `Cartesia-Realtime` / `AivisSpeech` / `Supertonic-3` / `Irodori-v4` / `Tsukasa`） | `tts/worker.py` の別プロセスに分離し、GPU や実行環境の衝突を避ける。`tts/playback_service.py` の `WORKER_BACKED_ENGINES` |
+| ワーカー型エンジン（`Qwen3-TTS-CPP` / `LFM2.5-Audio` / `VOICEVOX-Core` / `Kokoro-RealtimeTTS` / `Cartesia-Realtime` / `AivisSpeech` / `Supertonic-3` / `Irodori-v4` / `Tsukasa` / `Phonon-40M`） | `tts/worker.py` の別プロセスに分離し、GPU や実行環境の衝突を避ける。`tts/playback_service.py` の `WORKER_BACKED_ENGINES` |
 | 合成と PCM の振り分け | 対話サーバー内の `TtsRouter`（`tts/routing.py`） |
 | 再生 | `audio/output_worker.py` が PCM を実時間で送出する。出力先はローカルのスピーカー・TCP・MMDAgent-EX（SND）のいずれか |
 
@@ -800,9 +800,10 @@ LLM 設定画面のローカル HTTP（LM Studio の `/v1/models`・`/api/v1/mod
 | `Cartesia-Realtime` | `CartesiaRealtimeEngine` |
 | `AivisSpeech` | `AivisSpeechEngine` |
 | `Supertonic-3` | `SupertonicEngine` |
-| `Irodori-v4` | `make_irodori_engine` |
+| `Irodori-v4` | `make_irodori_engine`（`irodori_backend` で `IrodoriSpeechCppEngine` / `IrodoriCpuEngine` / `IrodoriAudioCppEngine` / `IrodoriTTSEngine` を選ぶ。`irodori-cpu` は speech.cpp と同じ worker のプロトコルとモデルのファイルを使い、参照 WAV は `speechcpp_models/irodori-cpu-voices/` に声のファイルとして作り置く〔`irodori_cpu.py`〕） |
 | `Tsukasa` | `TsukasaEngine` |
 | `LFM2.5-Audio` | `Lfm2AudioEngine`（`tts/engines_audiocpp.py`） |
+| `Phonon-40M` | `PhononEngine`（`tts/engines_phonon.py`。ptts をワーカーのプロセスの中で動かす。CPU だけ。`phonon_model_dir` / `phonon_threads`） |
 
 #### audio.cpp で動かすエンジン（`LFM2.5-Audio`・Irodori の audio.cpp 版）
 
@@ -899,8 +900,8 @@ Controller の `_on_tts_ipc_event()` は、`ready` / `log` / `fatal` / `bridge_*
 
 1. LLM ワーカーが応答を受信し、蓄積したテキストを区切り文字で分割した `tts_segment` を対話サーバーに送信
 2. `VoiceDialogRuntime._llm_play_tts_segment()` がセグメントを合成（`TtsRouter.synthesize_l16be()`）
-3. `Cartesia-Realtime`・`Kokoro-RealtimeTTS`・`Qwen3-TTS-CPP`・`Irodori-v4`・`LFM2.5-Audio`（`BINARY_STREAM_ENGINES`）は合成しながらチャンクを受信して逐次送出
-   （`Irodori-v4` は speech.cpp 版・audio.cpp 版のみ。PyTorch 版は 1 文をまとめて返す）。その他のエンジンは合成結果をまとめて送出
+3. `Cartesia-Realtime`・`Kokoro-RealtimeTTS`・`Qwen3-TTS-CPP`・`Irodori-v4`・`LFM2.5-Audio`・`Phonon-40M`（`BINARY_STREAM_ENGINES`）は合成しながらチャンクを受信して逐次送出
+   （`Irodori-v4` は speech.cpp 版・irodori-cpu 版・audio.cpp 版のみ。PyTorch 版は 1 文をまとめて返す）。その他のエンジンは合成結果をまとめて送出
 4. PCM は `tts_play_chunk` として音声出力ワーカーへ送られ、MMDAgent-EX へ逐次送出
 5. セグメントの区切りで `tts_play_break` を送信
 

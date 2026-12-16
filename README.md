@@ -73,7 +73,7 @@ Credits: VOICEVOX:春日部つむぎ / CG-CA Gene (c) 2023 by Nagoya Institute o
 - **Runs entirely locally with low latency**<br>
   Works without sending any audio to the cloud
 - **Try a wide range of recent ASR and TTS models**<br>
-  Qwen3-ASR, Nemotron, Qwen3-TTS, Irodori-TTS and more (12 ASR and 11 TTS engines). The LLM is selectable too ([Supported engines](#supported-engines))
+  Qwen3-ASR, Nemotron, Qwen3-TTS, Irodori-TTS and more (13 ASR and 12 TTS engines). The LLM is selectable too ([Supported engines](#supported-engines))
 
 Also
 
@@ -188,7 +188,7 @@ macOS is supported on Apple Silicon Macs. See [macOS (Apple Silicon)](#macos-app
 `uv sync` alone does not complete the environment (a patched sherpa-onnx and the engine assets are also needed). The required
 steps are collected in `scripts/setup_env.ps1` on Windows and `scripts/setup_env.sh` on macOS.
 
-Both install, by default, only the Python packages and assets needed to talk with the default settings (ASR: ReazonSpeech on
+Both install, by default, only the Python packages and assets needed to talk with the default settings (ASR: Kanaria on
 sherpa-onnx, TTS: VOICEVOX Core); engines that are already installed are kept. Other engines are installed by selecting them in
 「エンジン管理」 (Engine Manager) in the settings window and pressing 「適用」 (Apply).
 
@@ -261,7 +261,7 @@ Differences on macOS:
 - **VOICEVOX (the app version) and AivisSpeech**: the Engine Manager installs the macOS builds of the engines, and the app starts them.
   Extracting them needs 7-Zip (`brew install sevenzip`).
 - **`nemotron-onnx`**: available after `--build-sherpa` (or `bash scripts/upgrade_sherpa_onnx.sh`). The other sherpa-onnx engines
-  (including the default ReazonSpeech) work with the PyPI build.
+  (including the default Kanaria) work with the PyPI build.
 - **Engines that are heavy on the CPU**: `nemotron-asr` cannot keep up with an inference every 80 ms, so set
   `asr_nemotron_chunk_size_ms` to 560. `Tsukasa` is slower than real time only for its first synthesis (about RTF 0.4 after that).
 - **Not available**: `qwen3-asr` (a vLLM Docker image that needs an NVIDIA GPU) and Intel Macs (the macOS builds of onnxruntime,
@@ -448,9 +448,9 @@ Speed, accuracy and memory comparisons of Japanese ASR, TTS and LLMs, measured p
 
 | Engine | Runs on | Notes |
 |---|---|---|
-| `sherpa-onnx` | Local ([sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)) | [ReazonSpeech k2-v2](https://huggingface.co/reazon-research/reazonspeech-k2-v2). Default |
+| `kanaria-onnx` | Local ([sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)) | [Kanaria v1.0](https://huggingface.co/Parakeet-Inc/kanaria). Fine-tuned from ReazonSpeech k2-v2. Fast on the CPU and strong on spontaneous conversation. Default |
+| `sherpa-onnx` | Local (sherpa-onnx) | [ReazonSpeech k2-v2](https://huggingface.co/reazon-research/reazonspeech-k2-v2) |
 | `speechcpp-asr` | Local ([speech.cpp](https://github.com/nyosegawa/speech.cpp)) | [Haas-ja v1.0](https://huggingface.co/third-intelligence/Haas-ja-v1.0), [ReazonSpeech NeMo v2](https://huggingface.co/reazon-research/reazonspeech-nemo-v2), [Parakeet TDT-CTC 0.6B ja](https://huggingface.co/nvidia/parakeet-tdt_ctc-0.6b-ja), [Qwen3-ASR 1.7B](https://huggingface.co/Qwen/Qwen3-ASR-1.7B). Haas-ja takes about 30 ms per utterance on a GPU with 0.8 GB of GPU memory. Uses Vulkan on Windows, CUDA in the Docker GPU image and Metal on macOS |
-| `kanaria-onnx` | Local (sherpa-onnx) | [Kanaria v1.0](https://huggingface.co/Parakeet-Inc/kanaria). Fine-tuned from ReazonSpeech k2-v2. Fast on the CPU and strong on spontaneous conversation |
 | `sensevoice-onnx` | Local (sherpa-onnx) | [SenseVoiceSmall](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) |
 | `parakeet-onnx` | Local (sherpa-onnx) | [Parakeet TDT-CTC 0.6B Japanese](https://huggingface.co/nvidia/parakeet-tdt_ctc-0.6b-ja) |
 | `cohere-asr-onnx` | Local (sherpa-onnx) | [Cohere Transcribe](https://huggingface.co/CohereLabs/cohere-transcribe-03-2026) (14 languages) |
@@ -473,16 +473,17 @@ Measurements of each engine and the reasoning behind the defaults are in [docs/a
 | `VOICEVOX-Core` | Local ([voicevox_core](https://github.com/VOICEVOX/voicevox_core)) | Default. GPU supported (CPU on macOS) |
 | `VOICEVOX` | HTTP | The [VOICEVOX](https://voicevox.hiroshiba.jp/) engine |
 | `AivisSpeech` | HTTP | The [AivisSpeech](https://aivis-project.com/) engine |
-| `Irodori-v4` | Local (speech.cpp / audio.cpp / PyTorch) | [Irodori-TTS](https://github.com/Aratako/Irodori-TTS). speech.cpp by default ([v4.1 Small MF](https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small-MF), 0.15–0.3 s per sentence on a GPU). [Yomi-MF](https://huggingface.co/kazu44ttaka/Irodori-TTS-v4.1-Small-MF-Yomi-GGUF), with better kanji readings at the same speed, can be selected too (speech.cpp and audio.cpp), and so can [v5 Small MF](https://huggingface.co/Aratako/Irodori-TTS-v5-Small-MF) (speech.cpp; the voice comes from a reference WAV or the bundled voice, not from a description). Can also use audio.cpp (v4.1 Small MF with first audio in 0.1–0.2 s / 500M v3 / 600M v3 VoiceDesign, reading CER 0.004–0.007) or PyTorch (dedicated environment). Without a reference WAV it reads in the bundled voice (a synthetic voice made with Irodori, not a real person) so the voice does not change from sentence to sentence |
+| `Irodori-v4` | Local (speech.cpp / irodori-cpu / audio.cpp / PyTorch) | [Irodori-TTS](https://github.com/Aratako/Irodori-TTS). speech.cpp by default ([v4.1 Small MF](https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small-MF), 0.15–0.3 s per sentence on a GPU). [Yomi-MF](https://huggingface.co/kazu44ttaka/Irodori-TTS-v4.1-Small-MF-Yomi-GGUF), with better kanji readings at the same speed, can be selected too (speech.cpp and audio.cpp), and so can [v5 Small MF](https://huggingface.co/Aratako/Irodori-TTS-v5-Small-MF) (speech.cpp; the voice comes from a reference WAV or the bundled voice, not from a description) and the fastest one, [v5 Small PDD](https://huggingface.co/dena-ai/Irodori-TTS-v5-Small-PDD-4step) (speech.cpp; v5 distilled to 4 steps by DeNA, first audio in about 60 ms). [irodori-cpu](https://github.com/nyosegawa/irodori-cpu) runs v5 Small MF without a GPU (about 0.2 s per sentence on 8 threads). Can also use audio.cpp (v4.1 Small MF with first audio in 0.1–0.2 s / 500M v3 / 600M v3 VoiceDesign, reading CER 0.004–0.007) or PyTorch (dedicated environment). Without a reference WAV it reads in the bundled voice (a synthetic voice made with Irodori, not a real person) so the voice does not change from sentence to sentence |
 | `Qwen3-TTS-CPP` | Local ([audio.cpp](https://github.com/0xShug0/audio.cpp)) | [Qwen3-TTS 1.7B CustomVoice](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice) (GGUF). About 70 ms to the first audio (streaming) |
 | `LFM2.5-Audio` | Local (audio.cpp) | [LFM2.5-Audio-1.5B-JP](https://huggingface.co/LiquidAI/LFM2.5-Audio-1.5B-JP). About 0.33 s per sentence and about 50 ms to the first audio (streaming). One voice. LFM Open License v1.0 (commercial use allowed below USD 10 million in annual revenue) |
+| `Phonon-40M` | Local ([ptts](https://github.com/gradium-ai/xn-ptts)) | [Phonon 40M ja](https://huggingface.co/gradium/phonon-40m-ja). First audio in about 25 ms on the CPU alone. One voice. Non-commercial license (CC BY-NC 4.0). Before installing it, accept the terms on Hugging Face and run `hf auth login` |
 | `Supertonic-3` | Local (audio.cpp) | [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) |
 | `Kokoro-RealtimeTTS` | Local ([RealtimeTTS](https://github.com/KoljaB/RealtimeTTS)) | [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) |
 | `Tsukasa` | Local (PyTorch) | [Tsukasa Speech](https://huggingface.co/Respair/Tsukasa_Speech). Non-commercial license |
 | `Cartesia-Realtime` | Cloud ([Cartesia](https://cartesia.ai/)) | Requires an API key |
 | `TEMPLATE` | HTTP | Any TTS API, described with a JSON template |
 
-`Irodori-v4`, `Qwen3-TTS-CPP` and `LFM2.5-Audio` (as well as `Kokoro-RealtimeTTS` and `Cartesia-Realtime`) start playing audio before
+`Irodori-v4`, `Qwen3-TTS-CPP`, `LFM2.5-Audio` and `Phonon-40M` (as well as `Kokoro-RealtimeTTS` and `Cartesia-Realtime`) start playing audio before
 a sentence is fully synthesized (streaming). MMDAgent-EX produces the avatar's mouth movement from the audio it receives, over either
 TCP or WebSocket, so lip sync stays in time with streamed audio.
 
@@ -548,8 +549,8 @@ conditions for commercial use, etc.). Details are in [THIRD_PARTY_NOTICES.md](TH
 
 - [MaAI](https://github.com/MaAI-Kyoto/MaAI) — turn-taking, backchannels and nods with VAP
 - [MMDAgent-EX](https://github.com/mmdagent-ex/MMDAgent-EX) — avatar
-- ASR: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [speech.cpp](https://github.com/nyosegawa/speech.cpp), [ReazonSpeech](https://github.com/reazon-research/ReazonSpeech), [Haas-ja](https://huggingface.co/third-intelligence/Haas-ja-v1.0), [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [Qwen3-ASR](https://github.com/QwenLM/Qwen3-ASR), [NVIDIA NeMo](https://github.com/NVIDIA/NeMo) (Nemotron), [silero-vad](https://github.com/snakers4/silero-vad), [smart-turn](https://github.com/pipecat-ai/smart-turn)
-- TTS: [VOICEVOX](https://voicevox.hiroshiba.jp/) / [VOICEVOX Core](https://github.com/VOICEVOX/voicevox_core), [AivisSpeech](https://aivis-project.com/), [Irodori-TTS](https://github.com/Aratako/Irodori-TTS), [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) / [RealtimeTTS](https://github.com/KoljaB/RealtimeTTS), [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS), [LFM2.5-Audio](https://huggingface.co/LiquidAI/LFM2.5-Audio-1.5B-JP), [audio.cpp](https://github.com/0xShug0/audio.cpp), [Supertonic](https://github.com/supertone-inc/supertonic), [Tsukasa Speech](https://huggingface.co/Respair/Tsukasa_Speech), [Cartesia](https://cartesia.ai/)
+- ASR: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [speech.cpp](https://github.com/nyosegawa/speech.cpp), [Kanaria](https://huggingface.co/Parakeet-Inc/kanaria), [ReazonSpeech](https://github.com/reazon-research/ReazonSpeech), [Haas-ja](https://huggingface.co/third-intelligence/Haas-ja-v1.0), [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [Qwen3-ASR](https://github.com/QwenLM/Qwen3-ASR), [NVIDIA NeMo](https://github.com/NVIDIA/NeMo) (Nemotron), [silero-vad](https://github.com/snakers4/silero-vad), [smart-turn](https://github.com/pipecat-ai/smart-turn)
+- TTS: [VOICEVOX](https://voicevox.hiroshiba.jp/) / [VOICEVOX Core](https://github.com/VOICEVOX/voicevox_core), [AivisSpeech](https://aivis-project.com/), [Irodori-TTS](https://github.com/Aratako/Irodori-TTS), [irodori-cpu](https://github.com/nyosegawa/irodori-cpu), [Phonon](https://huggingface.co/gradium/phonon-40m-ja), [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) / [RealtimeTTS](https://github.com/KoljaB/RealtimeTTS), [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS), [LFM2.5-Audio](https://huggingface.co/LiquidAI/LFM2.5-Audio-1.5B-JP), [audio.cpp](https://github.com/0xShug0/audio.cpp), [Supertonic](https://github.com/supertone-inc/supertonic), [Tsukasa Speech](https://huggingface.co/Respair/Tsukasa_Speech), [Cartesia](https://cartesia.ai/)
 - LLM: [LM Studio](https://lmstudio.ai/), [Gemma 4](https://huggingface.co/google/gemma-4-E4B-it)
 
 ## License

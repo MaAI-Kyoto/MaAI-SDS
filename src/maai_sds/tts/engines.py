@@ -26,7 +26,7 @@ import urllib.parse
 import urllib.request
 import wave
 from typing import Any, Callable
-from .. import engine_manager, paths as _paths, speechcpp
+from .. import engine_manager, irodori_cpu, paths as _paths, speechcpp
 from . import audiocpp_client, voicevox_chunked
 from .playback_service import BINARY_STREAM_ENGINES
 from .venv_rpc import DedicatedVenvTTSClient
@@ -1373,22 +1373,17 @@ class IrodoriSpeechCppEngine:
     def load(self) -> None:
         if self._worker is not None:
             return
-        log = lambda m: print(f"[irodori] {m}", file=sys.stderr, flush=True)  # noqa: E731
+        log = self._log
         worker = speechcpp.SpeechCppWorker(
             speechcpp.resolve_irodori_model(self.model, log),
             device=self.device,
-            options={"steps": self.steps},
+            options={"steps": self.steps} if speechcpp.irodori_takes_steps(self.model) else {},
             exe=self.exe,
-            on_log=lambda m: print(f"[irodori] {m}", file=sys.stderr, flush=True),
+            on_log=log,
         ).start()
         try:
-            ref = _paths.resolve_docker_local_file(self.reference_audio) if self.reference_audio else ""
-            if ref:
-                ref_path = Path(ref)
-                if not ref_path.is_absolute():
-                    ref_path = _paths.resolve_under_repo(ref_path)
-                if not ref_path.is_file():
-                    raise RuntimeError(f"Irodori の参照 WAV がありません: {ref_path}")
+            ref_path = self._reference_path()
+            if ref_path is not None:
                 worker.add_voice("ref", str(ref_path))
                 self._voice = "ref"
             else:
@@ -1398,16 +1393,37 @@ class IrodoriSpeechCppEngine:
             raise
         self._worker = worker
 
+    @staticmethod
+    def _log(message: str) -> None:
+        print(f"[irodori] {message}", file=sys.stderr, flush=True)
+
+    def _reference_path(self) -> Path | None:
+        ref = _paths.resolve_docker_local_file(self.reference_audio) if self.reference_audio else ""
+        if not ref:
+            return None
+        ref_path = Path(ref)
+        if not ref_path.is_absolute():
+            ref_path = _paths.resolve_under_repo(ref_path)
+        if not ref_path.is_file():
+            raise RuntimeError(f"Irodori の参照 WAV がありません: {ref_path}")
+        return ref_path
+
+    def _request_options(self, req: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+        caption = str(req.get("voice", "") or "").strip() or self.default_caption
+        options: dict[str, Any] = {"voice": self._voice, "seed": self.seed}
+        options.update(speechcpp.irodori_request_options(self.model))
+        if self._voice == "none" and caption:
+            # PDD は声の説明文（voice_caption）を受け付ける。MF は話し方の指定（instructions）だけ。
+            options["instructions" if speechcpp.irodori_takes_steps(self.model) else "voice_caption"] = caption
+        return caption, options
+
     def synthesize(self, req: dict[str, Any]) -> tuple[bytes, str]:
         if self._worker is None:
             raise RuntimeError("Irodori-TTS (speech.cpp) is not loaded")
         text = str(req.get("text", "")).strip()
         if not text:
             raise ValueError("'text' must not be empty")
-        caption = str(req.get("voice", "") or "").strip() or self.default_caption
-        options: dict[str, Any] = {"voice": self._voice, "seed": self.seed}
-        if self._voice == "none" and caption:
-            options["instructions"] = caption
+        caption, options = self._request_options(req)
         audio, rate = self._worker.synthesize(text, **options)
         return pcm16le_to_pcm16be_16k(audio.astype("<i2").tobytes(), rate), caption or self._voice
 
@@ -1418,10 +1434,7 @@ class IrodoriSpeechCppEngine:
         text = str(req.get("text", "")).strip()
         if not text:
             raise ValueError("'text' must not be empty")
-        caption = str(req.get("voice", "") or "").strip() or self.default_caption
-        options: dict[str, Any] = {"voice": self._voice, "seed": self.seed}
-        if self._voice == "none" and caption:
-            options["instructions"] = caption
+        caption, options = self._request_options(req)
         resampler = StreamingPcm16Resampler(self._worker.sample_rate or 48000, 16000)
         total = [0]
 
@@ -1440,8 +1453,31 @@ class IrodoriSpeechCppEngine:
             worker.close()
 
 
+class IrodoriCpuEngine(IrodoriSpeechCppEngine):
+    """irodori-cpu で動かす Irodori-TTS v5 Small MF（CPU だけ）。`irodori_backend` = irodori-cpu。
+
+    プロトコルもモデルのファイルも speech.cpp と同じなので、違うのは立ち上げ方だけ。手数はモデルの既定（4）。
+    """
+
+    def __init__(self, cfg: dict[str, Any]) -> None:
+        super().__init__(cfg)
+        self.model = irodori_cpu.DEFAULT_MODEL
+        self.threads = max(1, min(int(cfg.get("cpu_threads", 0) or irodori_cpu.DEFAULT_THREADS), 64))
+        self.exe = str(cfg.get("cpu_exe", "") or "").strip()
+
+    def load(self) -> None:
+        if self._worker is not None:
+            return
+        exe = irodori_cpu.require_exe(self.exe)
+        ref_path = self._reference_path()
+        voices = {"ref": irodori_cpu.make_voice_file(exe, ref_path, self.model, self._log)} if ref_path else {}
+        self._worker = irodori_cpu.IrodoriCpuWorker(
+            self.model, threads=self.threads, voices=voices, exe=self.exe, on_log=self._log).start()
+        self._voice = "ref" if voices else "none"
+
+
 def make_irodori_engine(cfg: dict[str, Any]):
-    """`irodori_backend` に合わせて speech.cpp 版・audio.cpp 版・PyTorch 版（専用の環境）を作る。"""
+    """`irodori_backend` に合わせて speech.cpp 版・irodori-cpu 版・audio.cpp 版・PyTorch 版（専用の環境）を作る。"""
     backend = str(cfg.get("backend", "speechcpp") or "speechcpp").strip().lower()
     if backend == "pytorch":
         return IrodoriTTSEngine(cfg)
@@ -1449,6 +1485,8 @@ def make_irodori_engine(cfg: dict[str, Any]):
         from .engines_audiocpp import IrodoriAudioCppEngine
 
         return IrodoriAudioCppEngine(cfg)
+    if backend == "irodori-cpu":
+        return IrodoriCpuEngine(cfg)
     return IrodoriSpeechCppEngine(cfg)
 
 

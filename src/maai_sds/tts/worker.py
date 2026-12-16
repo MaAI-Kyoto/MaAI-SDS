@@ -46,6 +46,12 @@ def _lfm2_audio_engine(cfg: dict[str, Any]) -> Any:
     return Lfm2AudioEngine(cfg)
 
 
+def _phonon_engine(cfg: dict[str, Any]) -> Any:
+    from .engines_phonon import PhononEngine
+
+    return PhononEngine(cfg)
+
+
 ENGINE_FACTORIES: dict[str, Callable[[dict[str, Any]], Any]] = {
     "Qwen3-TTS-CPP": Qwen3TTSCppEngine,
     "VOICEVOX-Core": VoicevoxCoreEngine,
@@ -56,6 +62,7 @@ ENGINE_FACTORIES: dict[str, Callable[[dict[str, Any]], Any]] = {
     "Irodori-v4": make_irodori_engine,
     "Tsukasa": TsukasaEngine,
     "LFM2.5-Audio": _lfm2_audio_engine,
+    "Phonon-40M": _phonon_engine,
 }
 
 # `tts/playback_service` と同一の集合を 2 箇所で定義していた（片方だけ直すと食い違う。
@@ -73,6 +80,7 @@ TEXT_STREAM_ENGINES = {
     "Irodori-v4",
     "Tsukasa",
     "LFM2.5-Audio",
+    "Phonon-40M",
 }
 NATIVE_TEXT_STREAM_ENGINES = {"Kokoro-RealtimeTTS"}
 

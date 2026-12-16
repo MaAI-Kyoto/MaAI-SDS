@@ -147,6 +147,9 @@ class AppConfigIOMixin:
             self._apply_app_config_field(cfg, "irodori_audiocpp_model")
             self._apply_app_config_field(cfg, "irodori_audiocpp_host")
             self._apply_app_config_field(cfg, "irodori_audiocpp_port")
+            self._apply_app_config_field(cfg, "irodori_cpu_threads")
+            self._apply_app_config_field(cfg, "phonon_model_dir")
+            self._apply_app_config_field(cfg, "phonon_threads")
             self._apply_app_config_field(cfg, "lfm2_audio_host")
             self._apply_app_config_field(cfg, "lfm2_audio_port")
             self._apply_app_config_field(cfg, "lfm2_audio_model_id")
@@ -332,7 +335,7 @@ class AppConfigIOMixin:
                 )
             self._on_llm_backend_changed(self.llm_backend_combo.currentText().strip())
             self._last_lmstudio_model = self._read_llm_model_for_backend("LM Studio")
-            self.asr_engine_combo.setCurrentText(str(cfg.get("asr_engine", "sherpa-onnx")))
+            self.asr_engine_combo.setCurrentText(str(cfg.get("asr_engine", "kanaria-onnx")))
             self.asr_compare_mode_check.setChecked(to_bool(str(cfg.get("asr_compare_mode_enabled", False))))
             self.asr_compare_top_engine_combo.setCurrentText(str(cfg.get("asr_compare_top_engine", "sherpa-onnx")))
             self.asr_compare_bottom_engine_combo.setCurrentText(
@@ -714,7 +717,7 @@ class AppConfigIOMixin:
                         json_config_bool(cfg, f"maai_plot_show_{panel_id}", maai_plot_default_visible(panel_id))
                     )
             self._sync_maai_plot_panel_visibility_from_ui()
-            self._on_asr_engine_changed(self.asr_engine_combo.currentText().strip() or "sherpa-onnx")
+            self._on_asr_engine_changed(self.asr_engine_combo.currentText().strip() or "kanaria-onnx")
             self._on_asr_compare_mode_changed()
             # 設定読込後にエンジン既定値を再適用して、他エンジン値の取り違えを防ぐ。
             self._apply_engine_defaults(self.tts_engine_combo.currentText().strip() or "VOICEVOX")

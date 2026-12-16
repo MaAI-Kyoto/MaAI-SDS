@@ -1,0 +1,545 @@
+# irodori-cpu（https://github.com/nyosegawa/irodori-cpu、Apache-2.0）の fe0b20c を Windows 用にビルドするための直し。非公式。
+# ビルドは scripts/irodori_cpu/build_windows.ps1。公式の作者とは関係のない変更です。
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 3418a8f..a1c3ad0 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -187,6 +187,12 @@ target_link_libraries(irodori-cpu PRIVATE irodori irodori-release)
+ if(IRODORI_STATIC_RUNTIME)
+     target_link_options(irodori-cpu PRIVATE -static-libstdc++ -static-libgcc)
+ endif()
++if(WIN32)
++    enable_language(RC)
++    target_sources(irodori-cpu PRIVATE win/utf8.rc)
++    target_link_libraries(irodori-cpu PRIVATE ws2_32)
++    target_link_options(irodori-cpu PRIVATE -static)
++endif()
+ 
+ add_executable(gguf-dump tools/gguf-dump.cpp)
+ target_link_libraries(gguf-dump PRIVATE irodori)
+diff --git a/src/cores.cpp b/src/cores.cpp
+index c6a6904..b17a54a 100644
+--- a/src/cores.cpp
++++ b/src/cores.cpp
+@@ -13,6 +13,14 @@
+ #include <sched.h>
+ #elif defined(__APPLE__)
+ #include <sys/sysctl.h>
++#elif defined(_WIN32)
++#define WIN32_LEAN_AND_MEAN
++#define NOMINMAX
++#ifndef _WIN32_WINNT
++#define _WIN32_WINNT 0x0A00
++#endif
++#include <windows.h>
++#include <vector>
+ #endif
+ 
+ namespace irodori {
+@@ -87,6 +95,19 @@ int default_threads(std::string & why) {
+         why = std::to_string(n) + " physical cores";
+         return n;
+     }
++#elif defined(_WIN32)
++    DWORD bytes = 0;
++    GetLogicalProcessorInformationEx(RelationProcessorCore, nullptr, &bytes);
++    std::vector<char> buffer(bytes);
++    auto * info = reinterpret_cast<SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX *>(buffer.data());
++    if (bytes && GetLogicalProcessorInformationEx(RelationProcessorCore, info, &bytes)) {
++        int n = 0;
++        for (DWORD at = 0; at < bytes; n++) at += reinterpret_cast<SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX *>(buffer.data() + at)->Size;
++        if (n > 0) {
++            why = std::to_string(n) + " physical cores";
++            return n;
++        }
++    }
+ #endif
+     const unsigned n_any = std::thread::hardware_concurrency();
+     why = std::to_string(std::max(1u, n_any)) + " CPUs, their cores unknown";
+diff --git a/src/gguf.cpp b/src/gguf.cpp
+index e390db2..92ccfd5 100644
+--- a/src/gguf.cpp
++++ b/src/gguf.cpp
+@@ -3,17 +3,30 @@
+ #include <cstring>
+ #include <stdexcept>
+ 
++#ifdef _WIN32
++#define WIN32_LEAN_AND_MEAN
++#define NOMINMAX
++#ifndef _WIN32_WINNT
++#define _WIN32_WINNT 0x0A00
++#endif
++#include <windows.h>
++#else
+ #include <fcntl.h>
+ #include <sys/mman.h>
+ #include <sys/stat.h>
+ #include <unistd.h>
++#endif
+ 
+ namespace irodori {
+ 
+ namespace {
+ 
+ uintptr_t page_size() {
++#ifdef _WIN32
++    static const uintptr_t page = [] { SYSTEM_INFO si; GetSystemInfo(&si); return (uintptr_t) si.dwPageSize; }();
++#else
+     static const uintptr_t page = (uintptr_t) sysconf(_SC_PAGESIZE);
++#endif
+     return page;
+ }
+ 
+@@ -140,6 +153,24 @@ const Q8Block * Tensor::q8_0() const {
+ }
+ 
+ Gguf::Gguf(const std::string & path) : path_(path) {
++#ifdef _WIN32
++    std::wstring wide(MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, nullptr, 0), L'\0');
++    MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, wide.data(), (int) wide.size());
++    HANDLE file = CreateFileW(wide.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
++                              FILE_ATTRIBUTE_NORMAL, nullptr);
++    if (file == INVALID_HANDLE_VALUE) throw std::runtime_error("cannot open " + path);
++    LARGE_INTEGER bytes;
++    if (!GetFileSizeEx(file, &bytes)) {
++        CloseHandle(file);
++        throw std::runtime_error("cannot stat " + path);
++    }
++    size_ = (size_t) bytes.QuadPart;
++    HANDLE mapping = CreateFileMappingW(file, nullptr, PAGE_READONLY, 0, 0, nullptr);
++    CloseHandle(file);
++    map_ = mapping ? MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0) : nullptr;
++    if (mapping) CloseHandle(mapping);
++    if (!map_) throw std::runtime_error("cannot map " + path);
++#else
+     const int fd = open(path.c_str(), O_RDONLY);
+     if (fd < 0) throw std::runtime_error("cannot open " + path);
+     struct stat st;
+@@ -154,6 +185,7 @@ Gguf::Gguf(const std::string & path) : path_(path) {
+         map_ = nullptr;
+         throw std::runtime_error("cannot map " + path);
+     }
++#endif
+     const auto * base = static_cast<const uint8_t *>(map_);
+     Reader r(base, size_, path_);
+     if (r.get<uint32_t>() != 0x46554747) throw std::runtime_error(path + " is not a GGUF file");
+@@ -195,7 +227,11 @@ Gguf::Gguf(const std::string & path) : path_(path) {
+ }
+ 
+ Gguf::~Gguf() {
++#ifdef _WIN32
++    if (map_) UnmapViewOfFile(map_);
++#else
+     if (map_) munmap(map_, size_);
++#endif
+ }
+ 
+ void Gguf::release(const Tensor & t) const {
+@@ -206,7 +242,13 @@ void Gguf::release(const Tensor & t) const {
+     const uintptr_t page = page_size();
+     const uintptr_t begin = ((uintptr_t) t.data + page - 1) & ~(page - 1);
+     const uintptr_t end = ((uintptr_t) t.data + t.bytes) & ~(page - 1);
++#ifdef _WIN32
++    // 読み専用のファイルの対応づけでは、ロックしていないページの VirtualUnlock は作業セットから外すだけ（失敗は無視）
++    if (end > begin) VirtualUnlock((void *) begin, end - begin);
++    if (false) {
++#else
+     if (end > begin && madvise((void *) begin, end - begin, MADV_DONTNEED) != 0) {
++#endif
+         throw std::runtime_error("cannot release the pages of " + t.name);
+     }
+ }
+@@ -215,7 +257,11 @@ void Gguf::prefetch(const void * data, size_t bytes) const {
+     const uintptr_t page = page_size();
+     const uintptr_t begin = (uintptr_t) data & ~(page - 1);
+     const uintptr_t end = ((uintptr_t) data + bytes + page - 1) & ~(page - 1);
++#ifdef _WIN32
++    (void) begin, (void) end;  // 先読みはしない（ページは触れたときに読む）
++#else
+     if (madvise((void *) begin, end - begin, MADV_WILLNEED) != 0) throw std::runtime_error("cannot read ahead in " + path_);
++#endif
+ }
+ 
+ void Gguf::read_rows_only(const Tensor & t) const {
+@@ -225,7 +271,11 @@ void Gguf::read_rows_only(const Tensor & t) const {
+     const uintptr_t page = page_size();
+     const uintptr_t begin = (uintptr_t) t.data & ~(page - 1);
+     const uintptr_t end = ((uintptr_t) t.data + t.bytes + page - 1) & ~(page - 1);
++#ifdef _WIN32
++    (void) begin, (void) end;
++#else
+     if (madvise((void *) begin, end - begin, MADV_RANDOM) != 0) throw std::runtime_error("cannot advise the pages of " + t.name);
++#endif
+ }
+ 
+ const Tensor & Gguf::tensor(const std::string & name) const {
+diff --git a/src/pages.cpp b/src/pages.cpp
+index 7ab42b0..6909576 100644
+--- a/src/pages.cpp
++++ b/src/pages.cpp
+@@ -3,8 +3,10 @@
+ #include <cstdint>
+ #include <new>
+ 
++#ifndef _WIN32
+ #include <sys/mman.h>
+ #include <unistd.h>
++#endif
+ 
+ namespace irodori {
+ #ifdef MADV_HUGEPAGE
+diff --git a/tools/http.cpp b/tools/http.cpp
+index 5c6a0c5..848948a 100644
+--- a/tools/http.cpp
++++ b/tools/http.cpp
+@@ -8,15 +8,34 @@
+ #include <cstdio>
+ #include <cstring>
+ #include <map>
++#ifdef _WIN32
++#define WIN32_LEAN_AND_MEAN
++#define NOMINMAX
++#ifndef _WIN32_WINNT
++#define _WIN32_WINNT 0x0A00
++#endif
++#include <winsock2.h>
++#include <ws2tcpip.h>
++#else
+ #include <netdb.h>
+ #include <netinet/in.h>
+ #include <netinet/tcp.h>
+ #include <poll.h>
++#endif
+ #include <stdexcept>
+ #include <system_error>
++#ifndef _WIN32
+ #include <sys/socket.h>
+-#include <thread>
+ #include <unistd.h>
++#endif
++#include <thread>
++
++#ifdef _WIN32
++static int close_socket(int s) { return closesocket((SOCKET) s); }
++static int poll(pollfd * p, unsigned long n, int ms) { return WSAPoll(p, n, ms); }
++#else
++static int close_socket(int s) { return ::close(s); }
++#endif
+ 
+ #include "error.h"
+ #include "json.h"
+@@ -169,7 +188,9 @@ Request read_request(int fd, std::string & buffer, const Config & config, Reply
+     using namespace std::chrono;
+     const auto deadline = steady_clock::now() + seconds(kSeconds);
+     const auto more = [&] {
+-        pollfd p{fd, POLLIN, 0};
++        pollfd p{};
++        p.fd = fd;
++        p.events = POLLIN;
+         char bytes[8192];
+         for (;;) {
+             const auto ms = duration_cast<milliseconds>(deadline - steady_clock::now()).count();
+@@ -208,10 +229,14 @@ Request read_request(int fd, std::string & buffer, const Config & config, Reply
+ }
+ 
+ void connection(int fd, const Config & config, const Handler & handle) {
++#ifdef _WIN32
++    const DWORD timeout = kSeconds * 1000;
++#else
+     const timeval timeout{kSeconds, 0};
++#endif
+     const int one = 1;
+-    if (setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof timeout)) throw Closed{};
+-    setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
++    if (setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, (const char *) &timeout, sizeof timeout)) throw Closed{};
++    setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, (const char *) &one, sizeof one);
+     std::string buffer;
+     for (;;) {
+         Held held;
+@@ -257,8 +282,19 @@ const char * reason(int status) {
+ 
+ bool Reply::disconnected() const {
+     char b;
++#ifdef _WIN32
++    pollfd p{};
++    p.fd = fd_;
++    p.events = POLLIN;
++    const int events = WSAPoll(&p, 1, 0);
++    if (events < 0) return true;
++    if (events == 0) return false;
++    if (p.revents & (POLLERR | POLLHUP | POLLNVAL)) return true;
++    return recv(fd_, &b, 1, MSG_PEEK) <= 0;
++#else
+     const ssize_t n = recv(fd_, &b, 1, MSG_PEEK | MSG_DONTWAIT);
+     return n == 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR);
++#endif
+ }
+ 
+ void Reply::begin(int status, const std::string & type, const std::string & framing) {
+@@ -315,6 +351,10 @@ void Reply::fail(const Error & e) {
+ }
+ 
+ void listen(const Config & config, const Handler & handle) {
++#ifdef _WIN32
++    static const bool started = [] { WSADATA d; return WSAStartup(MAKEWORD(2, 2), &d) == 0; }();
++    if (!started) throw std::runtime_error("cannot start Winsock");
++#endif
+     addrinfo hints{}, * addresses = nullptr;
+     hints.ai_socktype = SOCK_STREAM;
+     hints.ai_family = AF_UNSPEC;
+@@ -325,9 +365,9 @@ void listen(const Config & config, const Handler & handle) {
+         server = socket(addr->ai_family, addr->ai_socktype, addr->ai_protocol);
+         if (server < 0) continue;
+         const int one = 1;
+-        setsockopt(server, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
++        setsockopt(server, SOL_SOCKET, SO_REUSEADDR, (const char *) &one, sizeof one);
+         if (!bind(server, addr->ai_addr, addr->ai_addrlen) && !::listen(server, kConnections)) break;
+-        ::close(server);
++        close_socket(server);
+         server = -1;
+     }
+     freeaddrinfo(addresses);
+@@ -337,10 +377,12 @@ void listen(const Config & config, const Handler & handle) {
+     socklen_t size = sizeof bound;
+     char port[32];
+     if (getsockname(server, address, &size) || getnameinfo(address, size, nullptr, 0, port, sizeof port, NI_NUMERICSERV)) {
+-        ::close(server);
++        close_socket(server);
+         throw std::runtime_error("cannot read the bound port");
+     }
++#ifndef _WIN32
+     std::signal(SIGPIPE, SIG_IGN);
++#endif
+     std::fprintf(stderr, "listening on %s:%s\n", config.host.c_str(), port);
+     std::atomic<int> active{0};
+     for (;;) {
+@@ -362,7 +404,7 @@ void listen(const Config & config, const Handler & handle) {
+                     } catch (const std::exception & e) {
+                         std::fprintf(stderr, "connection: %s\n", e.what());
+                     }
+-                    ::close(fd);
++                    close_socket(fd);
+                     active--;
+                 }).detach();
+                 continue;
+@@ -375,7 +417,7 @@ void listen(const Config & config, const Handler & handle) {
+             busy.close = true;
+             busy.fail({503, "Too many connections", "", "server_busy"});
+         } catch (const Closed &) {}
+-        ::close(fd);
++        close_socket(fd);
+     }
+ }
+ 
+diff --git a/tools/models.cpp b/tools/models.cpp
+index 96b9686..d4c2b77 100644
+--- a/tools/models.cpp
++++ b/tools/models.cpp
+@@ -6,14 +6,27 @@
+ #include <chrono>
+ #include <cstdio>
+ #include <cstdlib>
++#ifndef _WIN32
+ #include <fcntl.h>
++#endif
+ #include <fstream>
+ #include <stdexcept>
++#ifdef _WIN32
++#define WIN32_LEAN_AND_MEAN
++#define NOMINMAX
++#ifndef _WIN32_WINNT
++#define _WIN32_WINNT 0x0A00
++#endif
++#include <windows.h>
++#else
+ #include <sys/file.h>
+ #include <sys/stat.h>
++#endif
+ #include <system_error>
+ #include <thread>
++#ifndef _WIN32
+ #include <unistd.h>
++#endif
+ 
+ #include "process.h"
+ #include "sha256.h"
+@@ -75,12 +88,22 @@ fs::path path_of(const Choice & c) {
+ class FileLock {
+ public:
+     explicit FileLock(const fs::path & file) : path_(file.string() + ".lock") {
++#ifdef _WIN32
++        handle_ = CreateFileA(path_.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
++                              nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
++        if (handle_ == INVALID_HANDLE_VALUE) throw std::runtime_error("cannot open " + path_);
++        OVERLAPPED at{};
++        if (!LockFileEx(handle_, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, &at)) {
++            std::fprintf(stderr, "waiting for another process that fetches or removes %s\n", file.string().c_str());
++            if (!LockFileEx(handle_, LOCKFILE_EXCLUSIVE_LOCK, 0, 1, 0, &at)) throw std::runtime_error("cannot lock " + path_);
++        }
++#else
+         bool told = false;
+         for (;;) {
+             const int fd = ::open(path_.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0644);
+             if (fd < 0) throw std::runtime_error("cannot open " + path_ + ": " + std::generic_category().message(errno));
+             if (flock(fd, LOCK_EX | LOCK_NB) != 0) {
+-                if (!told) std::fprintf(stderr, "waiting for another process that fetches or removes %s\n", file.c_str());
++                if (!told) std::fprintf(stderr, "waiting for another process that fetches or removes %s\n", file.string().c_str());
+                 told = true;
+                 if (flock(fd, LOCK_EX) != 0) {
+                     ::close(fd);
+@@ -94,10 +117,16 @@ public:
+             }
+             ::close(fd);
+         }
++#endif
+     }
+     ~FileLock() {
++#ifdef _WIN32
++        CloseHandle(handle_);
++        DeleteFileA(path_.c_str());
++#else
+         ::unlink(path_.c_str());
+         ::close(fd_);
++#endif
+     }
+     FileLock(const FileLock &) = delete;
+     FileLock & operator=(const FileLock &) = delete;
+@@ -105,6 +134,9 @@ public:
+ private:
+     std::string path_;
+     int fd_ = -1;
++#ifdef _WIN32
++    HANDLE handle_ = INVALID_HANDLE_VALUE;
++#endif
+ };
+ 
+ uint64_t size_or_zero(const fs::path & p) {
+@@ -133,6 +165,11 @@ fs::path model_dir() {
+         if (!chosen.is_absolute()) throw std::runtime_error("SPEECH_MODEL_DIR is " + chosen.string() + ", not an absolute path");
+         return chosen;
+     }
++#ifdef _WIN32
++    const fs::path local = environment("LOCALAPPDATA");
++    if (local.empty()) throw std::runtime_error("LOCALAPPDATA is not set; set SPEECH_MODEL_DIR to a folder for the models");
++    return local / "speech.cpp" / "models";
++#endif
+     const fs::path home = environment("HOME");
+     if (home.empty()) throw std::runtime_error("HOME is not set, so there is no cache folder; set SPEECH_MODEL_DIR to a folder for the models");
+ #if defined(__APPLE__)
+@@ -161,7 +198,7 @@ fs::path pull(const std::string & name) {
+     if (size_or_zero(part) > file.size) fs::remove(part, e);
+     const uint64_t offset = size_or_zero(part);
+     std::fprintf(stderr, "fetching %s, %s (%.2f GB), from %s into %s\n", name.c_str(), file.file.c_str(), file.size / 1e9, url.c_str(),
+-                 path.parent_path().c_str());
++                 path.parent_path().string().c_str());
+     if (offset > 0) std::fprintf(stderr, "resuming at %s of %s\n", megabytes(offset).c_str(), megabytes(file.size).c_str());
+     if (offset < file.size) {
+         // The system's curl, so that its certificates and proxies apply and this program links no TLS library; it
+diff --git a/tools/process.cpp b/tools/process.cpp
+index 15ba108..399589e 100644
+--- a/tools/process.cpp
++++ b/tools/process.cpp
+@@ -3,6 +3,15 @@
+ #include <algorithm>
+ #include <cerrno>
+ #include <cstdlib>
++#ifdef _WIN32
++#include <cstdio>
++#define WIN32_LEAN_AND_MEAN
++#define NOMINMAX
++#ifndef _WIN32_WINNT
++#define _WIN32_WINNT 0x0A00
++#endif
++#include <windows.h>
++#else
+ #include <fcntl.h>
+ #include <spawn.h>
+ #include <sys/stat.h>
+@@ -10,9 +19,36 @@
+ #include <unistd.h>
+ 
+ extern char ** environ;
++#endif
+ 
+ namespace irodori {
+ 
++#ifdef _WIN32
++// cmd.exe の 1 行にする（引数はそれぞれ二重引用符で囲む）。stdin は NUL、stdout は capture でなければ stderr へ
++Finished run(const std::vector<std::string> & args, bool capture, bool quiet) {
++    std::string line;
++    for (const std::string & a : args) {
++        std::string q = "\"";
++        for (char c : a) q += c == '"' ? std::string("\\\"") : std::string(1, c);
++        line += (line.empty() ? "" : " ") + q + "\"";
++    }
++    line += " <NUL";
++    if (!capture) line += " 1>&2";
++    if (quiet) line += " 2>NUL";
++    Finished f;
++    FILE * p = _popen(("\"" + line + "\"").c_str(), "rb");
++    if (!p) return f;
++    char buffer[4096];
++    for (size_t n; (n = std::fread(buffer, 1, sizeof buffer, p)) > 0;) f.out.append(buffer, n);
++    f.code = _pclose(p);
++    return f;
++}
++
++bool on_path(const std::string & program) {
++    char found[MAX_PATH];
++    return SearchPathA(nullptr, program.c_str(), ".exe", MAX_PATH, found, nullptr) > 0;
++}
++#else
+ Finished run(const std::vector<std::string> & args, bool capture, bool quiet) {
+     Finished f;
+     int pipe_fds[2] = {-1, -1};
+@@ -66,5 +102,6 @@ bool on_path(const std::string & program) {
+     }
+     return false;
+ }
++#endif
+ 
+ }  // namespace irodori
+diff --git a/tools/release.cpp b/tools/release.cpp
+index 329bde0..c79ac13 100644
+--- a/tools/release.cpp
++++ b/tools/release.cpp
+@@ -6,7 +6,17 @@
+ #include <sstream>
+ #include <stdexcept>
+ #include <system_error>
++#ifndef _WIN32
+ #include <unistd.h>
++#else
++#define WIN32_LEAN_AND_MEAN
++#define NOMINMAX
++#ifndef _WIN32_WINNT
++#define _WIN32_WINNT 0x0A00
++#endif
++#include <windows.h>
++#define getpid() (int) GetCurrentProcessId()
++#endif
+ 
+ #include "process.h"
+ #include "sha256.h"
+diff --git a/win/utf8.manifest b/win/utf8.manifest
+new file mode 100644
+index 0000000..bddb2d9
+--- /dev/null
++++ b/win/utf8.manifest
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
++<assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
++  <application xmlns="urn:schemas-microsoft-com:asm.v3">
++    <windowsSettings>
++      <activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>
++    </windowsSettings>
++  </application>
++</assembly>
+diff --git a/win/utf8.rc b/win/utf8.rc
+new file mode 100644
+index 0000000..d6e2123
+--- /dev/null
++++ b/win/utf8.rc
+@@ -0,0 +1 @@
++1 24 "utf8.manifest"

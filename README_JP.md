@@ -71,7 +71,7 @@ https://github.com/user-attachments/assets/49675919-6c61-4c75-a0b5-7dacb9c56c27
 - **すべてローカルで動き、低遅延で応答**<br>
   クラウドに音声を送らずに動かせる
 - **最新の ASR・TTS モデルを幅広く試せる**<br>
-  Qwen3-ASR・Nemotron・Qwen3-TTS・Irodori-TTS など（ASR 12 種・TTS 11 種）。LLM も選べる（[対応エンジン](#対応エンジン)）
+  Qwen3-ASR・Nemotron・Qwen3-TTS・Irodori-TTS など（ASR 13 種・TTS 12 種）。LLM も選べる（[対応エンジン](#対応エンジン)）
 
 そのほか
 
@@ -178,7 +178,7 @@ macOS は Apple Silicon の Mac に対応しています。手順と Windows と
 `uv sync` だけでは環境は完成しません（パッチを当てた sherpa-onnx とエンジンの資産が別途必要）。必要な手順は、Windows は
 `scripts/setup_env.ps1`、macOS は `scripts/setup_env.sh` にまとめてあります。
 
-どちらも、既定で導入するのは、既定の設定（ASR：ReazonSpeech〔sherpa-onnx〕、TTS：VOICEVOX Core）で対話できる最小限の
+どちらも、既定で導入するのは、既定の設定（ASR：Kanaria〔sherpa-onnx〕、TTS：VOICEVOX Core）で対話できる最小限の
 Python パッケージと資産です（すでに導入済みのエンジンは残します）。その他のエンジンは、設定画面の「エンジン管理」で選択して
 「適用」すると導入されます。
 
@@ -251,7 +251,7 @@ macOS での違い：
 - **VOICEVOX（アプリ版）・AivisSpeech**：エンジン管理が Mac 版のエンジンを入れ、アプリから起動します。
   展開に 7-Zip（`brew install sevenzip`）が必要です。
 - **`nemotron-onnx`**：`--build-sherpa`（または `bash scripts/upgrade_sherpa_onnx.sh`）のあとで使えます。
-  ほかの sherpa-onnx 系のエンジン（既定の ReazonSpeech を含む）は PyPI 版で動きます。
+  ほかの sherpa-onnx 系のエンジン（既定の Kanaria を含む）は PyPI 版で動きます。
 - **CPU では重いエンジン**：`nemotron-asr` は 80 ms ごとの推論が追いつかないので、`asr_nemotron_chunk_size_ms` を 560 にします。
   `Tsukasa` は最初の 1 回だけ実時間より遅く合成します（2 回目からは RTF 0.4 ほど）。
 - **使えないもの**：`qwen3-asr`（vLLM の Docker。NVIDIA の GPU が必要）と、Intel の Mac（onnxruntime・VOICEVOX Core などの
@@ -431,9 +431,9 @@ Docker の対話サーバーに同時に接続できる設定画面は 1 つで�
 
 | エンジン | 実行形態 | 備考 |
 |---|---|---|
-| `sherpa-onnx` | ローカル（[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)） | [ReazonSpeech k2-v2](https://huggingface.co/reazon-research/reazonspeech-k2-v2)。既定 |
+| `kanaria-onnx` | ローカル（[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)） | [Kanaria v1.0](https://huggingface.co/Parakeet-Inc/kanaria)。ReazonSpeech k2-v2 を追加学習したもの。CPU で速く、自由会話に強い。既定 |
+| `sherpa-onnx` | ローカル（sherpa-onnx） | [ReazonSpeech k2-v2](https://huggingface.co/reazon-research/reazonspeech-k2-v2) |
 | `speechcpp-asr` | ローカル（[speech.cpp](https://github.com/nyosegawa/speech.cpp)） | [Haas-ja v1.0](https://huggingface.co/third-intelligence/Haas-ja-v1.0)・[ReazonSpeech NeMo v2](https://huggingface.co/reazon-research/reazonspeech-nemo-v2)・[Parakeet TDT-CTC 0.6B ja](https://huggingface.co/nvidia/parakeet-tdt_ctc-0.6b-ja)・[Qwen3-ASR 1.7B](https://huggingface.co/Qwen/Qwen3-ASR-1.7B)。Haas-ja は GPU で 1 発話 約 30 ms・GPU メモリ 0.8 GB。Windows は Vulkan、Docker の GPU 構成は CUDA、macOS は Metal で動作 |
-| `kanaria-onnx` | ローカル（sherpa-onnx） | [Kanaria v1.0](https://huggingface.co/Parakeet-Inc/kanaria)。ReazonSpeech k2-v2 を追加学習したもの。CPU で速く、自由会話に強い |
 | `sensevoice-onnx` | ローカル（sherpa-onnx） | [SenseVoiceSmall](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) |
 | `parakeet-onnx` | ローカル（sherpa-onnx） | [Parakeet TDT-CTC 0.6B 日本語](https://huggingface.co/nvidia/parakeet-tdt_ctc-0.6b-ja) |
 | `cohere-asr-onnx` | ローカル（sherpa-onnx） | [Cohere Transcribe](https://huggingface.co/CohereLabs/cohere-transcribe-03-2026)（14 言語） |
@@ -456,16 +456,17 @@ Docker の対話サーバーに同時に接続できる設定画面は 1 つで�
 | `VOICEVOX-Core` | ローカル（[voicevox_core](https://github.com/VOICEVOX/voicevox_core)） | 既定。GPU 対応（macOS は CPU） |
 | `VOICEVOX` | HTTP | [VOICEVOX](https://voicevox.hiroshiba.jp/) エンジン |
 | `AivisSpeech` | HTTP | [AivisSpeech](https://aivis-project.com/) エンジン |
-| `Irodori-v4` | ローカル（speech.cpp / audio.cpp / PyTorch） | [Irodori-TTS](https://github.com/Aratako/Irodori-TTS)。既定は speech.cpp（[v4.1 Small MF](https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small-MF)、GPU で 1 文 0.15〜0.3 秒）。漢字の読みを良くした [Yomi-MF](https://huggingface.co/kazu44ttaka/Irodori-TTS-v4.1-Small-MF-Yomi-GGUF)（速さは同じ。speech.cpp・audio.cpp）と、[v5 Small MF](https://huggingface.co/Aratako/Irodori-TTS-v5-Small-MF)（speech.cpp。声は参照 WAV か同封の声で決まり、説明文では指定できない）も選べる。audio.cpp 版（v4.1 Small MF（最初の声 0.1〜0.2 秒）/ 500M v3 / 600M v3 VoiceDesign。読みの CER 0.004〜0.007）と PyTorch 版（専用環境）にも切り替え可。参照 WAV を指定しないときは同封の声（Irodori で作った実在しない人の声）で読み、文ごとに声が変わらないようにする |
+| `Irodori-v4` | ローカル（speech.cpp / irodori-cpu / audio.cpp / PyTorch） | [Irodori-TTS](https://github.com/Aratako/Irodori-TTS)。既定は speech.cpp（[v4.1 Small MF](https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small-MF)、GPU で 1 文 0.15〜0.3 秒）。漢字の読みを良くした [Yomi-MF](https://huggingface.co/kazu44ttaka/Irodori-TTS-v4.1-Small-MF-Yomi-GGUF)（速さは同じ。speech.cpp・audio.cpp）と、[v5 Small MF](https://huggingface.co/Aratako/Irodori-TTS-v5-Small-MF)（speech.cpp。声は参照 WAV か同封の声で決まり、説明文では指定できない）、最も速い [v5 Small PDD](https://huggingface.co/dena-ai/Irodori-TTS-v5-Small-PDD-4step)（speech.cpp。DeNA が v5 を 4 ステップに縮めたもの。最初の声まで 約 60 ms）も選べる。GPU を使わない [irodori-cpu](https://github.com/nyosegawa/irodori-cpu) 版（v5 Small MF。8 スレッドで 1 文 約 0.2 秒）もある。audio.cpp 版（v4.1 Small MF（最初の声 0.1〜0.2 秒）/ 500M v3 / 600M v3 VoiceDesign。読みの CER 0.004〜0.007）と PyTorch 版（専用環境）にも切り替え可。参照 WAV を指定しないときは同封の声（Irodori で作った実在しない人の声）で読み、文ごとに声が変わらないようにする |
 | `Qwen3-TTS-CPP` | ローカル（[audio.cpp](https://github.com/0xShug0/audio.cpp)） | [Qwen3-TTS 1.7B CustomVoice](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice)（GGUF）。最初の声まで 約 70 ms（ストリーミング） |
 | `LFM2.5-Audio` | ローカル（audio.cpp） | [LFM2.5-Audio-1.5B-JP](https://huggingface.co/LiquidAI/LFM2.5-Audio-1.5B-JP)。1 文 約 0.33 秒・最初の声まで 約 50 ms（ストリーミング）。声は 1 つ。LFM Open License v1.0（年商 1000 万ドル未満なら商用可） |
+| `Phonon-40M` | ローカル（[ptts](https://github.com/gradium-ai/xn-ptts)） | [Phonon 40M ja](https://huggingface.co/gradium/phonon-40m-ja)。CPU だけで最初の声まで 約 25 ms。声は 1 つ。非商用ライセンス（CC BY-NC 4.0）。導入の前に、Hugging Face で利用条件への同意と `hf auth login` が必要 |
 | `Supertonic-3` | ローカル（audio.cpp） | [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) |
 | `Kokoro-RealtimeTTS` | ローカル（[RealtimeTTS](https://github.com/KoljaB/RealtimeTTS)） | [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) |
 | `Tsukasa` | ローカル（PyTorch） | [Tsukasa Speech](https://huggingface.co/Respair/Tsukasa_Speech)。非商用ライセンス |
 | `Cartesia-Realtime` | クラウド（[Cartesia](https://cartesia.ai/)） | API キーが必要 |
 | `TEMPLATE` | HTTP | 任意の TTS API を JSON テンプレートで指定 |
 
-`Irodori-v4`・`Qwen3-TTS-CPP`・`LFM2.5-Audio`（と `Kokoro-RealtimeTTS`・`Cartesia-Realtime`）は、1 文を作り終える前に
+`Irodori-v4`・`Qwen3-TTS-CPP`・`LFM2.5-Audio`・`Phonon-40M`（と `Kokoro-RealtimeTTS`・`Cartesia-Realtime`）は、1 文を作り終える前に
 届いた音から再生を始めます（ストリーミング）。アバターの口の動きは、TCP・WebSocket のどちらでつないでも
 MMDAgent-EX が受け取った音声から自分で作るので、ストリーミングでも音声とずれません。
 
@@ -530,8 +531,8 @@ MaAI-SDS は以下のプロジェクトを利用しています。利用にあ�
 
 - [MaAI](https://github.com/MaAI-Kyoto/MaAI) — VAP によるターンテイキング・相槌・頷き
 - [MMDAgent-EX](https://github.com/mmdagent-ex/MMDAgent-EX) — アバター
-- ASR：[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)・[speech.cpp](https://github.com/nyosegawa/speech.cpp)・[ReazonSpeech](https://github.com/reazon-research/ReazonSpeech)・[Haas-ja](https://huggingface.co/third-intelligence/Haas-ja-v1.0)・[faster-whisper](https://github.com/SYSTRAN/faster-whisper)・[Qwen3-ASR](https://github.com/QwenLM/Qwen3-ASR)・[NVIDIA NeMo](https://github.com/NVIDIA/NeMo)（Nemotron）・[silero-vad](https://github.com/snakers4/silero-vad)・[smart-turn](https://github.com/pipecat-ai/smart-turn)
-- TTS：[VOICEVOX](https://voicevox.hiroshiba.jp/) / [VOICEVOX Core](https://github.com/VOICEVOX/voicevox_core)・[AivisSpeech](https://aivis-project.com/)・[Irodori-TTS](https://github.com/Aratako/Irodori-TTS)・[Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) / [RealtimeTTS](https://github.com/KoljaB/RealtimeTTS)・[Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS)・[LFM2.5-Audio](https://huggingface.co/LiquidAI/LFM2.5-Audio-1.5B-JP)・[audio.cpp](https://github.com/0xShug0/audio.cpp)・[Supertonic](https://github.com/supertone-inc/supertonic)・[Tsukasa Speech](https://huggingface.co/Respair/Tsukasa_Speech)・[Cartesia](https://cartesia.ai/)
+- ASR：[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)・[speech.cpp](https://github.com/nyosegawa/speech.cpp)・[Kanaria](https://huggingface.co/Parakeet-Inc/kanaria)・[ReazonSpeech](https://github.com/reazon-research/ReazonSpeech)・[Haas-ja](https://huggingface.co/third-intelligence/Haas-ja-v1.0)・[faster-whisper](https://github.com/SYSTRAN/faster-whisper)・[Qwen3-ASR](https://github.com/QwenLM/Qwen3-ASR)・[NVIDIA NeMo](https://github.com/NVIDIA/NeMo)（Nemotron）・[silero-vad](https://github.com/snakers4/silero-vad)・[smart-turn](https://github.com/pipecat-ai/smart-turn)
+- TTS：[VOICEVOX](https://voicevox.hiroshiba.jp/) / [VOICEVOX Core](https://github.com/VOICEVOX/voicevox_core)・[AivisSpeech](https://aivis-project.com/)・[Irodori-TTS](https://github.com/Aratako/Irodori-TTS)・[irodori-cpu](https://github.com/nyosegawa/irodori-cpu)・[Phonon](https://huggingface.co/gradium/phonon-40m-ja)・[Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) / [RealtimeTTS](https://github.com/KoljaB/RealtimeTTS)・[Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS)・[LFM2.5-Audio](https://huggingface.co/LiquidAI/LFM2.5-Audio-1.5B-JP)・[audio.cpp](https://github.com/0xShug0/audio.cpp)・[Supertonic](https://github.com/supertone-inc/supertonic)・[Tsukasa Speech](https://huggingface.co/Respair/Tsukasa_Speech)・[Cartesia](https://cartesia.ai/)
 - LLM：[LM Studio](https://lmstudio.ai/)・[Gemma 4](https://huggingface.co/google/gemma-4-E4B-it)
 
 ## ライセンス

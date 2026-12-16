@@ -494,7 +494,7 @@ class ModuleStatusPanelMixin:
                 self.launch_voicevox()
             elif engine == "AivisSpeech":
                 self.launch_aivisspeech()
-            elif engine in {"Supertonic-3", "Qwen3-TTS-CPP", "LFM2.5-Audio", "Irodori-v4", "Tsukasa"}:
+            elif engine in {"Supertonic-3", "Qwen3-TTS-CPP", "LFM2.5-Audio", "Phonon-40M", "Irodori-v4", "Tsukasa"}:
                 self.launch_worker_tts(engine)
             else:
                 self._log_stream(f"TTS エンジン {engine} の起動方法が不明です")
@@ -520,7 +520,7 @@ class ModuleStatusPanelMixin:
                 self.stop_voicevox_core()
             elif engine == "AivisSpeech":
                 self.stop_aivisspeech()
-            elif engine in {"Supertonic-3", "Qwen3-TTS-CPP", "LFM2.5-Audio", "Irodori-v4", "Tsukasa"}:
+            elif engine in {"Supertonic-3", "Qwen3-TTS-CPP", "LFM2.5-Audio", "Phonon-40M", "Irodori-v4", "Tsukasa"}:
                 self.stop_worker_tts(engine)
             else:
                 self.stop_voicevox()

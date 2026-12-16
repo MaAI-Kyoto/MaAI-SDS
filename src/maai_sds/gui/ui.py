@@ -789,6 +789,13 @@ def _build_initial_widgets(controller):
     controller.lfm2_audio_server_exe_edit = QLineEdit(
         r"audio.cpp/build/windows-cuda-release/bin/audiocpp_server.exe"
     )
+    # Phonon 40M ja（ptts）。声は選べない（モデルの声 1 つ）。
+    controller.phonon_model_dir_edit = QLineEdit("phonon_models/phonon-40m-ja")
+    controller.phonon_model_dir_edit.setToolTip(
+        "Phonon 40M jaのモデルのフォルダーです。モデルは非商用（CC BY-NC 4.0）で、エンジン管理で入れる前に"
+        "Hugging Faceのモデルのページで利用条件への同意とログインが必要です。"
+    )
+    controller.phonon_threads_edit = QLineEdit("8")
     controller.cartesia_tts_model_id_edit = QLineEdit("sonic-3")
     controller.cartesia_tts_sample_rate_edit = QLineEdit("16000")
     controller.cartesia_tts_api_key_edit = QLineEdit("")
@@ -834,6 +841,7 @@ def _build_initial_widgets(controller):
     controller.irodori_steps_edit = QLineEdit("16")
     controller.irodori_backend_combo = QComboBox()
     controller.irodori_backend_combo.addItem("speech.cpp（速い・専用の環境が要らない）", "speechcpp")
+    controller.irodori_backend_combo.addItem("irodori-cpu（CPUだけ・v5 Small MF）", "irodori-cpu")
     controller.irodori_backend_combo.addItem("audio.cpp（500M v3 / 600M VoiceDesign）", "audiocpp")
     controller.irodori_backend_combo.addItem("PyTorch（専用の環境 .venv_irodori）", "pytorch")
     controller.irodori_backend_combo.setToolTip(
@@ -867,11 +875,16 @@ def _build_initial_widgets(controller):
     controller.irodori_speechcpp_model_combo.addItem(
         "Irodori-TTS v5 Small MF（初回に約1.7GB取得）", "irodori-tts-v5-mf:q8_0"
     )
+    controller.irodori_speechcpp_model_combo.addItem(
+        "Irodori-TTS v5 Small PDD（最も速い・初回に約1.8GB取得）", "irodori-tts-v5-pdd4:q8_0"
+    )
     controller.irodori_speechcpp_model_combo.setToolTip(
         "Yomiは、v4.1 Small MFの文章を読み込む部分を、漢字の読みを良くしたYomi（takuma104）のものに替えたモデルです。"
         "速さはMFと同じです。初めて使うときにHugging Faceから取ってきます。\n"
         "v5 Small MFは、声を参照WAV（空欄なら同封の声）で決めます。話者欄の説明文では声を指定できません"
-        "（参照WAVが無いとき、話し方の指定としてだけ使われます）。"
+        "（参照WAVが無いとき、話し方の指定としてだけ使われます）。\n"
+        "v5 Small PDDは、DeNAがv5を4ステップに縮めたモデルです。v5 Small MFより速く、自然さの推定値も高めです。"
+        "生成ステップ数の設定は使いません。"
     )
     controller.irodori_audiocpp_steps_edit = QLineEdit("0")
     controller.irodori_audiocpp_steps_edit.setToolTip(
@@ -879,7 +892,11 @@ def _build_initial_widgets(controller):
         "GPUでは増やしても遅くなるのは少しで、読みが良くなることがあります。"
     )
     controller.irodori_speechcpp_steps_edit = QLineEdit("4")
-    controller.irodori_speechcpp_steps_edit.setToolTip("speech.cpp版の生成ステップ数です。MFモデルは、v4.1・v5とも4で作られています。")
+    controller.irodori_speechcpp_steps_edit.setToolTip("speech.cpp版の生成ステップ数です。MFモデルは、v4.1・v5とも4で作られています。v5 Small PDDでは使いません。")
+    controller.irodori_cpu_threads_edit = QLineEdit("8")
+    controller.irodori_cpu_threads_edit.setToolTip(
+        "irodori-cpuが使うCPUスレッド数です。増やすと速くなりますが、ASRなどほかのCPU処理と取り合います。"
+    )
     controller.irodori_seed_edit = QLineEdit("1")
     controller.irodori_seed_edit.setToolTip(
         "参照WAVが無いときの声はseedで決まります。固定しておくと文ごとに声が変わりません（speech.cpp版）。"
@@ -1494,6 +1511,7 @@ def build_ui(controller) -> None:
     kokoro_realtimetts_launch_btn, kokoro_realtimetts_stop_btn = _new_start_stop_pair()
     qwen_cpp_launch_btn, qwen_cpp_stop_btn = _new_start_stop_pair()
     lfm2_audio_launch_btn, lfm2_audio_stop_btn = _new_start_stop_pair()
+    phonon_launch_btn, phonon_stop_btn = _new_start_stop_pair()
     aivis_launch_btn, aivis_stop_btn = _new_start_stop_pair()
     supertonic_launch_btn, supertonic_stop_btn = _new_start_stop_pair()
     irodori_launch_btn, irodori_stop_btn = _new_start_stop_pair()
@@ -1548,6 +1566,8 @@ def build_ui(controller) -> None:
         qwen_cpp_stop_btn,
         lfm2_audio_launch_btn,
         lfm2_audio_stop_btn,
+        phonon_launch_btn,
+        phonon_stop_btn,
         aivis_launch_btn,
         aivis_stop_btn,
         supertonic_launch_btn,
@@ -1606,6 +1626,8 @@ def build_ui(controller) -> None:
     qwen_cpp_stop_btn.clicked.connect(lambda: controller.stop_worker_tts("Qwen3-TTS-CPP"))
     lfm2_audio_launch_btn.clicked.connect(lambda: controller.launch_worker_tts("LFM2.5-Audio"))
     lfm2_audio_stop_btn.clicked.connect(lambda: controller.stop_worker_tts("LFM2.5-Audio"))
+    phonon_launch_btn.clicked.connect(lambda: controller.launch_worker_tts("Phonon-40M"))
+    phonon_stop_btn.clicked.connect(lambda: controller.stop_worker_tts("Phonon-40M"))
     aivis_launch_btn.clicked.connect(controller.launch_aivisspeech)
     aivis_stop_btn.clicked.connect(controller.stop_aivisspeech)
     supertonic_launch_btn.clicked.connect(lambda: controller.launch_worker_tts("Supertonic-3"))
@@ -1735,7 +1757,10 @@ def build_ui(controller) -> None:
         controller.irodori_steps_edit,
         controller.irodori_speechcpp_steps_edit,
         controller.irodori_audiocpp_steps_edit,
+        controller.irodori_cpu_threads_edit,
         controller.irodori_seed_edit,
+        controller.phonon_model_dir_edit,
+        controller.phonon_threads_edit,
         controller.irodori_audiocpp_host_edit,
         controller.irodori_audiocpp_port_edit,
         controller.tsukasa_root_edit,
@@ -2091,6 +2116,8 @@ def build_ui(controller) -> None:
     tts_control_buttons.addWidget(qwen_cpp_stop_btn, 0)
     tts_control_buttons.addWidget(lfm2_audio_launch_btn, 0)
     tts_control_buttons.addWidget(lfm2_audio_stop_btn, 0)
+    tts_control_buttons.addWidget(phonon_launch_btn, 0)
+    tts_control_buttons.addWidget(phonon_stop_btn, 0)
     tts_control_buttons.addWidget(aivis_launch_btn, 0)
     tts_control_buttons.addWidget(aivis_stop_btn, 0)
     tts_control_buttons.addWidget(supertonic_launch_btn, 0)
@@ -2552,6 +2579,8 @@ def build_ui(controller) -> None:
     controller.qwen_cpp_stop_btn = qwen_cpp_stop_btn
     controller.lfm2_audio_launch_btn = lfm2_audio_launch_btn
     controller.lfm2_audio_stop_btn = lfm2_audio_stop_btn
+    controller.phonon_launch_btn = phonon_launch_btn
+    controller.phonon_stop_btn = phonon_stop_btn
     controller.aivis_launch_btn = aivis_launch_btn
     controller.aivis_stop_btn = aivis_stop_btn
     controller.supertonic_launch_btn = supertonic_launch_btn
@@ -2677,6 +2706,14 @@ def build_ui(controller) -> None:
     lfm2_audio_box.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
     controller.lfm2_audio_settings_box = lfm2_audio_box
 
+    phonon_form = QFormLayout()
+    phonon_form.addRow("モデルフォルダー", controller.phonon_model_dir_edit)
+    phonon_form.addRow("CPUスレッド数", controller.phonon_threads_edit)
+    phonon_box = QGroupBox("Phonon設定（ptts・非商用）")
+    phonon_box.setLayout(phonon_form)
+    phonon_box.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+    controller.phonon_settings_box = phonon_box
+
     voicevox_core_settings_form = QFormLayout()
     voicevox_core_onnxruntime_row = QHBoxLayout()
     voicevox_core_onnxruntime_row.addWidget(controller.voicevox_core_onnxruntime_edit)
@@ -2753,7 +2790,7 @@ def build_ui(controller) -> None:
     irodori_reference_row.addWidget(controller.irodori_reference_audio_edit)
     irodori_reference_row.addWidget(controller.irodori_reference_audio_browse_btn)
     irodori_form.addRow("参照WAV（任意・クローニング）", irodori_reference_row)
-    irodori_form.addRow("seed（speech.cpp / audio.cpp）", controller.irodori_seed_edit)
+    irodori_form.addRow("seed（speech.cpp / irodori-cpu / audio.cpp）", controller.irodori_seed_edit)
 
     irodori_speechcpp_form = QFormLayout()
     irodori_speechcpp_form.addRow("モデル", controller.irodori_speechcpp_model_combo)
@@ -2761,6 +2798,11 @@ def build_ui(controller) -> None:
     irodori_speechcpp_form.addRow("生成ステップ数（既定＝4）", controller.irodori_speechcpp_steps_edit)
     irodori_speechcpp_box = QGroupBox("Irodori（speech.cpp）")
     irodori_speechcpp_box.setLayout(irodori_speechcpp_form)
+
+    irodori_cpu_form = QFormLayout()
+    irodori_cpu_form.addRow("CPUスレッド数", controller.irodori_cpu_threads_edit)
+    irodori_cpu_box = QGroupBox("Irodori（irodori-cpu）")
+    irodori_cpu_box.setLayout(irodori_cpu_form)
 
     irodori_audiocpp_form = QFormLayout()
     irodori_audiocpp_form.addRow("モデル", controller.irodori_audiocpp_model_combo)
@@ -2779,13 +2821,14 @@ def build_ui(controller) -> None:
 
     irodori_layout = QVBoxLayout()
     irodori_layout.addLayout(irodori_form)
-    for _box in (irodori_speechcpp_box, irodori_audiocpp_box, irodori_pytorch_box):
+    for _box in (irodori_speechcpp_box, irodori_cpu_box, irodori_audiocpp_box, irodori_pytorch_box):
         irodori_layout.addWidget(_box)
     irodori_box = QGroupBox("Irodori v4設定")
     irodori_box.setLayout(irodori_layout)
     controller.irodori_settings_box = irodori_box
     controller.irodori_backend_boxes = {
-        "speechcpp": irodori_speechcpp_box, "audiocpp": irodori_audiocpp_box, "pytorch": irodori_pytorch_box,
+        "speechcpp": irodori_speechcpp_box, "irodori-cpu": irodori_cpu_box,
+        "audiocpp": irodori_audiocpp_box, "pytorch": irodori_pytorch_box,
     }
 
     def _sync_irodori_backend_boxes() -> None:
@@ -2863,6 +2906,7 @@ def build_ui(controller) -> None:
     tts_settings_layout.addWidget(voicevox_core_settings_box)
     tts_settings_layout.addWidget(qwen_cpp_settings_box)
     tts_settings_layout.addWidget(lfm2_audio_box)
+    tts_settings_layout.addWidget(phonon_box)
     tts_settings_layout.addWidget(cartesia_tts_settings_box)
     tts_settings_layout.addWidget(aivis_box)
     tts_settings_layout.addWidget(supertonic_box)

@@ -22,7 +22,7 @@
 | `qwen3-asr-onnx` | 0.111 | 2146 | 9753 | |
 | `nemotron-onnx`（唯一の真のストリーミング） | 0.173〜0.192 | 約 400 | | |
 
-## 自由会話での精度：`kanaria-onnx` と `sherpa-onnx`（ReazonSpeech k2）
+## 自由会話での精度：`kanaria-onnx`（既定）と `sherpa-onnx`（ReazonSpeech k2）
 
 MagicHub の日本語自由会話（2 人、1000 区間）を、読みに直した文字誤り率（CER）で比べたものです。上の表とは
 データも採点も違うので、値を直接は比べられません。sherpa-onnx 1.13.5・CPU・int8 で測定しました。

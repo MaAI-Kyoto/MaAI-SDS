@@ -75,7 +75,7 @@ class ASRService(
 
     def __init__(
         self,
-        asr_engine: str = "sherpa-onnx",
+        asr_engine: str = "kanaria-onnx",
         vad_backend: str = "maai",
         turn_backend: str = "maai",
         sample_rate: int = 16000,
@@ -229,7 +229,7 @@ class ASRService(
         # shared input
         external_raw_audio_queue: queue.Queue[AudioFrame] | None = None,
     ) -> None:
-        self.asr_engine = (asr_engine or "sherpa-onnx").strip().lower()
+        self.asr_engine = (asr_engine or "kanaria-onnx").strip().lower()
         self.vad_backend = (vad_backend or "maai").strip().lower()
         self.turn_backend = (turn_backend or "maai").strip().lower()
         self.sample_rate = int(sample_rate)

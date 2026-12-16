@@ -796,17 +796,17 @@
                   "engine_choice": true,
                   "items": [
                     {
-                      "value": "sherpa-onnx",
-                      "label": "ReazonSpeech k2（sherpa-onnx）",
-                      "group": "sherpa-onnx",
-                      "engine": "sherpa-onnx",
-                      "subs": []
-                    },
-                    {
                       "value": "kanaria-onnx",
                       "label": "Kanaria v1.0（sherpa-onnx）",
                       "group": "sherpa-onnx",
                       "engine": "kanaria-onnx",
+                      "subs": []
+                    },
+                    {
+                      "value": "sherpa-onnx",
+                      "label": "ReazonSpeech k2（sherpa-onnx）",
+                      "group": "sherpa-onnx",
+                      "engine": "sherpa-onnx",
                       "subs": []
                     },
                     {
@@ -940,7 +940,7 @@
                       "subs": []
                     }
                   ],
-                  "value": "sherpa-onnx"
+                  "value": "kanaria-onnx"
                 }
               ]
             },
@@ -997,8 +997,8 @@
                   "tooltip": null,
                   "kind": "combo",
                   "items": [
-                    "sherpa-onnx",
                     "kanaria-onnx",
+                    "sherpa-onnx",
                     "qwen3-asr-onnx",
                     "parakeet-onnx",
                     "nemotron-onnx",
@@ -1020,8 +1020,8 @@
                   "tooltip": null,
                   "kind": "combo",
                   "items": [
-                    "sherpa-onnx",
                     "kanaria-onnx",
+                    "sherpa-onnx",
                     "qwen3-asr-onnx",
                     "parakeet-onnx",
                     "nemotron-onnx",
@@ -3003,6 +3003,22 @@
                       "subs": []
                     },
                     {
+                      "value": "Irodori-v4::irodori_backend_combo=speechcpp&irodori_speechcpp_model_combo=irodori-tts-v5-pdd4:q8_0",
+                      "label": "Irodori-TTS v5 Small PDD・速い（speech.cpp）",
+                      "group": "speech.cpp",
+                      "engine": "Irodori-v4",
+                      "subs": [
+                        {
+                          "config_key": "irodori_backend",
+                          "value": "speechcpp"
+                        },
+                        {
+                          "config_key": "irodori_speechcpp_model",
+                          "value": "irodori-tts-v5-pdd4:q8_0"
+                        }
+                      ]
+                    },
+                    {
                       "value": "Irodori-v4::irodori_backend_combo=speechcpp&irodori_speechcpp_model_combo=irodori-tts-mf:q8_0",
                       "label": "Irodori-TTS v4.1 Small MF（speech.cpp）",
                       "group": "speech.cpp",
@@ -3047,6 +3063,18 @@
                         {
                           "config_key": "irodori_speechcpp_model",
                           "value": "irodori-tts-v5-mf:q8_0"
+                        }
+                      ]
+                    },
+                    {
+                      "value": "Irodori-v4::irodori_backend_combo=irodori-cpu",
+                      "label": "Irodori-TTS v5 Small MF・CPUだけ（irodori-cpu）",
+                      "group": "irodori-cpu",
+                      "engine": "Irodori-v4",
+                      "subs": [
+                        {
+                          "config_key": "irodori_backend",
+                          "value": "irodori-cpu"
                         }
                       ]
                     },
@@ -3152,6 +3180,13 @@
                       "label": "Tsukasa Speech（PyTorch）",
                       "group": "PyTorch",
                       "engine": "Tsukasa",
+                      "subs": []
+                    },
+                    {
+                      "value": "Phonon-40M",
+                      "label": "Phonon 40M ja・CPUだけ・非商用（ptts）",
+                      "group": "ptts",
+                      "engine": "Phonon-40M",
                       "subs": []
                     },
                     {
@@ -3271,6 +3306,22 @@
                 },
                 {
                   "attr": "lfm2_audio_stop_btn",
+                  "config_key": null,
+                  "scope": "app",
+                  "tooltip": null,
+                  "kind": "button",
+                  "text": "停止"
+                },
+                {
+                  "attr": "phonon_launch_btn",
+                  "config_key": null,
+                  "scope": "app",
+                  "tooltip": null,
+                  "kind": "button",
+                  "text": "起動"
+                },
+                {
+                  "attr": "phonon_stop_btn",
                   "config_key": null,
                   "scope": "app",
                   "tooltip": null,
@@ -3938,6 +3989,45 @@
           ]
         },
         {
+          "title": "Phonon設定（ptts・非商用）",
+          "rows": [
+            {
+              "label": "モデルフォルダー",
+              "widgets": [
+                {
+                  "attr": "phonon_model_dir_edit",
+                  "config_key": "phonon_model_dir",
+                  "scope": "app",
+                  "tooltip": "Phonon 40M jaのモデルのフォルダーです。モデルは非商用（CC BY-NC 4.0）で、エンジン管理で入れる前にHugging Faceのモデルのページで利用条件への同意とログインが必要です。",
+                  "kind": "line",
+                  "value": "phonon_models/phonon-40m-ja",
+                  "password": false
+                }
+              ]
+            },
+            {
+              "label": "CPUスレッド数",
+              "widgets": [
+                {
+                  "attr": "phonon_threads_edit",
+                  "config_key": "phonon_threads",
+                  "scope": "app",
+                  "tooltip": "範囲：1〜64",
+                  "kind": "line",
+                  "value": "8",
+                  "password": false,
+                  "numeric": {
+                    "min": 1,
+                    "max": 64,
+                    "decimals": false,
+                    "note": null
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
           "title": "Cartesia Realtime設定",
           "rows": [
             {
@@ -4255,6 +4345,10 @@
                       "label": "speech.cpp（速い・専用の環境が要らない）"
                     },
                     {
+                      "value": "irodori-cpu",
+                      "label": "irodori-cpu（CPUだけ・v5 Small MF）"
+                    },
+                    {
                       "value": "audiocpp",
                       "label": "audio.cpp（500M v3 / 600M VoiceDesign）"
                     },
@@ -4291,7 +4385,7 @@
               ]
             },
             {
-              "label": "seed（speech.cpp / audio.cpp）",
+              "label": "seed（speech.cpp / irodori-cpu / audio.cpp）",
               "widgets": [
                 {
                   "attr": "irodori_seed_edit",
@@ -4322,7 +4416,7 @@
                   "attr": "irodori_speechcpp_model_combo",
                   "config_key": "irodori_speechcpp_model",
                   "scope": "app",
-                  "tooltip": "Yomiは、v4.1 Small MFの文章を読み込む部分を、漢字の読みを良くしたYomi（takuma104）のものに替えたモデルです。速さはMFと同じです。初めて使うときにHugging Faceから取ってきます。\nv5 Small MFは、声を参照WAV（空欄なら同封の声）で決めます。話者欄の説明文では声を指定できません（参照WAVが無いとき、話し方の指定としてだけ使われます）。",
+                  "tooltip": "Yomiは、v4.1 Small MFの文章を読み込む部分を、漢字の読みを良くしたYomi（takuma104）のものに替えたモデルです。速さはMFと同じです。初めて使うときにHugging Faceから取ってきます。\nv5 Small MFは、声を参照WAV（空欄なら同封の声）で決めます。話者欄の説明文では声を指定できません（参照WAVが無いとき、話し方の指定としてだけ使われます）。\nv5 Small PDDは、DeNAがv5を4ステップに縮めたモデルです。v5 Small MFより速く、自然さの推定値も高めです。生成ステップ数の設定は使いません。",
                   "hidden": true,
                   "kind": "combo",
                   "items": [
@@ -4337,6 +4431,10 @@
                     {
                       "value": "irodori-tts-v5-mf:q8_0",
                       "label": "Irodori-TTS v5 Small MF（初回に約1.7GB取得）"
+                    },
+                    {
+                      "value": "irodori-tts-v5-pdd4:q8_0",
+                      "label": "Irodori-TTS v5 Small PDD（最も速い・初回に約1.8GB取得）"
                     }
                   ],
                   "value": "irodori-tts-mf:q8_0"
@@ -4373,13 +4471,38 @@
                   "attr": "irodori_speechcpp_steps_edit",
                   "config_key": "irodori_speechcpp_steps",
                   "scope": "app",
-                  "tooltip": "speech.cpp版の生成ステップ数です。MFモデルは、v4.1・v5とも4で作られています。\n範囲：1〜40",
+                  "tooltip": "speech.cpp版の生成ステップ数です。MFモデルは、v4.1・v5とも4で作られています。v5 Small PDDでは使いません。\n範囲：1〜40",
                   "kind": "line",
                   "value": "4",
                   "password": false,
                   "numeric": {
                     "min": 1,
                     "max": 40,
+                    "decimals": false,
+                    "note": null
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Irodori（irodori-cpu）",
+          "rows": [
+            {
+              "label": "CPUスレッド数",
+              "widgets": [
+                {
+                  "attr": "irodori_cpu_threads_edit",
+                  "config_key": "irodori_cpu_threads",
+                  "scope": "app",
+                  "tooltip": "irodori-cpuが使うCPUスレッド数です。増やすと速くなりますが、ASRなどほかのCPU処理と取り合います。\n範囲：1〜64",
+                  "kind": "line",
+                  "value": "8",
+                  "password": false,
+                  "numeric": {
+                    "min": 1,
+                    "max": 64,
                     "decimals": false,
                     "note": null
                   }
@@ -7292,6 +7415,10 @@
                     {
                       "value": "LFM2.5-Audio",
                       "label": "LFM2.5-Audio"
+                    },
+                    {
+                      "value": "Phonon-40M",
+                      "label": "Phonon-40M"
                     },
                     {
                       "value": "Cartesia-Realtime",

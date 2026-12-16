@@ -2,7 +2,7 @@
 # エンジンごとのモデル資産を取得する（setup_assets.ps1 の Linux・macOS 版）。
 #
 # **主な対象は Linux（主に Docker）**。engine_manager は Windows 以外で一律この
-# スクリプトを呼ぶ。macOS（Apple Silicon）は既定のステップ（SherpaModels・SmartTurn・
+# スクリプトを呼ぶ。macOS（Apple Silicon）は既定のステップ（KanariaModel・SmartTurn・
 # UnidicDictIfInstalled・VoicevoxRuntime・VerifyAssets）に対応する。VoicevoxRuntime は
 # uname で分岐して macOS 用の ONNX Runtime を取る。ほかのエンジンの資産には Linux 向けの
 # バイナリ（audio-*-bin-linux-x64-cuda*.zip など）があり、macOS では動かないものがある。
@@ -267,10 +267,10 @@ invoke_nemotron_onnx_models() {
 # speech.cpp（MIT）。Linux の GPU は Vulkan。libvulkan が無い環境（多くの Docker イメージ）では CPU 版を入れる。
 # macOS（Apple Silicon）は公式の Metal 版を入れる。
 # 版を上げるときは src/maai_sds/speechcpp.py の VERSION と setup_assets.ps1 もそろえる。
-SPEECHCPP_VERSION="0.16.0"
-SPEECHCPP_SHA256_VULKAN="648ca4fc78330e371d146bf29ea830a2f40a2d6835d3813749b17be00f5c30e2"
-SPEECHCPP_SHA256_CPU="b6dc6d57304e4cafdcef8ffcea8b66b461200bbbb4f6492da6e35fad3f7d1c67"
-SPEECHCPP_SHA256_MACOS_METAL="1b497df376b99171ad392009ba8dcd8cc76e6a8ef5443b4e1bed6d043c8cc6b8"
+SPEECHCPP_VERSION="0.19.0"
+SPEECHCPP_SHA256_VULKAN="f5c0044cb6ecc8b6976a9df31d936461d5b11a35f2263c8f33073e924ad03dea"
+SPEECHCPP_SHA256_CPU="192bd0e342ead8b83df713b30421ef0566b317293d0891fa73ebf007734fb7c2"
+SPEECHCPP_SHA256_MACOS_METAL="f5d769da192f0fdc99ae6e9d671ce235ba21348f9728238b32955aa16ccb9e20"
 
 invoke_speechcpp_runtime() {
     if [ "$(uname -s)" = "Darwin" ]; then
@@ -391,12 +391,72 @@ invoke_speechcpp_irodori_v5_model() {
     invoke_speechcpp_pull "irodori-tts-v5-mf:q8_0"
 }
 
+invoke_speechcpp_irodori_v5_pdd_model() {
+    step "speech.cpp の TTS モデル（Irodori-TTS v5 Small PDD 4-step・q8_0）"
+    invoke_speechcpp_runtime  # PDD は speech.cpp 0.19.0 以降でしか動かない
+    invoke_speechcpp_pull "irodori-tts-v5-pdd4:q8_0"
+}
+
 # Irodori の Yomi-MF。speech.cpp のカタログに無いので、アプリと同じ取り方で speechcpp_models に置く。
 invoke_speechcpp_irodori_yomi_model() {
     step "speech.cpp の TTS モデル（Irodori-TTS v4.1 Small MF Yomi・q8_0）"
     [ -x "${VENV_PYTHON}" ] || die ".venv が無いため Yomi-MF を取得できません（先に uv sync すること）"
     "${VENV_PYTHON}" -B -c "from maai_sds.speechcpp import resolve_irodori_model; print(resolve_irodori_model('yomi-mf', print))"
     ok "取得済み: Irodori Yomi-MF"
+}
+
+# irodori-cpu（Irodori v5 を CPU だけで動かす実行系。Apache-2.0）。公式の配布物には AVX2 向けの速い処理がまだ
+# 入っていない（0.1.7）ので、版を固定してソースからビルドする（十数秒〜数分）。git・cmake・C++17 のコンパイラーが要る。
+# 版を上げるときは src/maai_sds/irodori_cpu.py の VERSION と setup_assets.ps1 の値もそろえる。
+IRODORI_CPU_VERSION="0.1.8"
+IRODORI_CPU_COMMIT="fe0b20cfbd13152a516fe76c061aa16d556d6adc"
+
+invoke_irodori_cpu_runtime() {
+    step "irodori-cpu ${IRODORI_CPU_VERSION}（ソースからビルド）"
+    local dir="${PROJECT_ROOT}/vendor/irodori-cpu"
+    local exe="${dir}/irodori-cpu"
+    if [ -x "$exe" ] && [ "$(cat "${dir}/BUILD.txt" 2>/dev/null)" = "${IRODORI_CPU_COMMIT}" ] && "$exe" --version >/dev/null 2>&1; then
+        ok "既にあるためスキップ: ${exe}"
+        return 0
+    fi
+    local tool
+    for tool in git cmake; do
+        command -v "$tool" >/dev/null || die "irodori-cpu のビルドに ${tool} が要ります（Ubuntu: sudo apt install git cmake build-essential、macOS: brew install cmake）"
+    done
+    command -v c++ >/dev/null || command -v g++ >/dev/null || die "irodori-cpu のビルドに C++ のコンパイラーが要ります（Ubuntu: sudo apt install build-essential、macOS: xcode-select --install）"
+    local src="${TMP_ROOT}/irodori-cpu-src"
+    rm -rf "$src"
+    mkdir -p "${TMP_ROOT}"
+    git clone -q https://github.com/nyosegawa/irodori-cpu "$src"
+    git -C "$src" checkout -q "${IRODORI_CPU_COMMIT}"
+    cmake -S "$src" -B "$src/build" -DCMAKE_BUILD_TYPE=Release >/dev/null
+    cmake --build "$src/build" --target irodori-cpu -j "${MAAI_SDS_BUILD_JOBS:-$(getconf _NPROCESSORS_ONLN)}"
+    mkdir -p "$dir"
+    cp -f "$src/build/irodori-cpu" "$exe"
+    cp -f "$src/LICENSE" "${dir}/LICENSE.txt"
+    rm -rf "$src"
+    "$exe" --version >/dev/null || die "irodori-cpu を起動できません: ${exe}"
+    printf '%s\n' "${IRODORI_CPU_COMMIT}" > "${dir}/BUILD.txt"
+    ok "配置完了: ${exe}"
+}
+
+# モデルのファイルも置き場所も speech.cpp の v5 Small MF と同じ。どちらかで取ってあれば取り直さない。
+invoke_irodori_cpu_model() {
+    step "irodori-cpu の TTS モデル（Irodori-TTS v5 Small MF・q8_0）"
+    local models="${MAAI_SDS_SPEECHCPP_MODELS:-${PROJECT_ROOT}/speechcpp_models}"
+    mkdir -p "$models"
+    SPEECH_MODEL_DIR="$models" "${PROJECT_ROOT}/vendor/irodori-cpu/irodori-cpu" pull "irodori-tts-v5-mf:q8_0" \
+        || die "irodori-cpu のモデルを取得できません"
+    ok "取得済み: irodori-tts-v5-mf:q8_0"
+}
+
+# Phonon 40M ja（非商用の CC BY-NC 4.0。利用条件への同意と Hugging Face へのログインが要る）。
+invoke_phonon_model() {
+    step "Phonon 40M ja（ptts）"
+    [ -x "${VENV_PYTHON}" ] || die ".venv が無いため Phonon を取得できません（先に uv sync すること）"
+    "${VENV_PYTHON}" -B -m maai_sds.tts.engines_phonon "${PROJECT_ROOT}/phonon_models/phonon-40m-ja" \
+        || die "Phonon のモデルを取得できません（上の案内を参照）"
+    ok "取得済み: Phonon 40M ja"
 }
 
 invoke_smart_turn() {
@@ -866,7 +926,7 @@ invoke_verify_assets() {
     local -a missing=()
     # 既定のステップで取るものだけを確かめる（ほかのエンジンは、エンジン管理が入っているかを判定する）。
     local -a checks=(
-        "sherpa zipformer ja|${PROJECT_ROOT}/sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01/tokens.txt"
+        "Kanaria v1.0|${PROJECT_ROOT}/sherpa-onnx-kanaria-v1.0/tokens.txt"
         "smart-turn ONNX|${PROJECT_ROOT}/smart-turn-v3.2-gpu.onnx"
         "OpenJTalk 辞書|${VOICEVOX_RUNTIME}/dict/open_jtalk_dic_utf_8-1.11/sys.dic"
         "VVM 0|${VOICEVOX_RUNTIME}/models/vvms/0.vvm"
@@ -916,9 +976,13 @@ run_step() {
         SpeechCppAsrModel) invoke_speechcpp_asr_model ;;
         SpeechCppIrodoriModel) invoke_speechcpp_irodori_model ;;
         SpeechCppIrodoriYomiModel) invoke_speechcpp_irodori_yomi_model ;;
+        SpeechCppIrodoriV5PddModel) invoke_speechcpp_irodori_v5_pdd_model ;;
         SpeechCppIrodoriV5Model) invoke_speechcpp_irodori_v5_model ;;
         KanariaModel)      invoke_kanaria_model ;;
         ParakeetJaModel)   invoke_parakeet_ja_model ;;
+        IrodoriCpuRuntime) invoke_irodori_cpu_runtime ;;
+        IrodoriCpuModel)   invoke_irodori_cpu_model ;;
+        PhononModel)       invoke_phonon_model ;;
         FunAsrNanoModel)   invoke_funasr_nano_model ;;
         CohereAsrModel)    invoke_cohere_asr_model ;;
         UnidicDict)        invoke_unidic_dict ;;
@@ -950,6 +1014,6 @@ fi
 # 既定は、既定の設定（sherpa-onnx の ReazonSpeech と VOICEVOX-Core）で対話できるところまで。
 # ほかのエンジン（SenseVoice などの ONNX モデル・Tsukasa・audio.cpp の GGUF など）は、
 # GUI の「エンジン管理」で選ぶと --only で取る。Windows 版（setup_assets.ps1）と同じ。
-default_steps=(SherpaModels SmartTurn UnidicDictIfInstalled VoicevoxRuntime VerifyAssets)
+default_steps=(KanariaModel SmartTurn UnidicDictIfInstalled VoicevoxRuntime VerifyAssets)
 for s in "${default_steps[@]}"; do run_step "$s"; done
 ok "既定ステップが完了しました（個別取得は --only を使ってください）"

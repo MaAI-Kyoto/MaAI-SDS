@@ -66,6 +66,8 @@ GUI には PySide6（LGPL-3.0）を使用しており、PyQt6（GPL）は使用�
 | 対象 | ライセンス | 備考 |
 |---|---|---|
 | speech.cpp（nyosegawa/speech.cpp） | MIT | `speechcpp-asr` と Irodori の既定の実行系。セットアップ時に GitHub Releases の実行ファイル（版と SHA-256 を固定）を `vendor/speechcpp/` に配置する |
+| irodori-cpu（nyosegawa/irodori-cpu） | Apache-2.0 | Irodori の CPU 版の実行系。Windows では、公式の fe0b20c に `scripts/irodori_cpu/irodori-cpu-windows.patch` を当てて自分たちでビルドした実行ファイルを、MaAI-SDS の Releases から取得する（非公式。ライセンス文と変更点は zip に同梱。実行ファイルに入る C++ のランタイムは llvm-mingw のもの）。Linux・macOS では公式のソースをビルドする。`vendor/irodori-cpu/` に配置する |
+| ptts（gradium-ai/xn-ptts） | MIT または Apache-2.0 | Phonon の実行系。`tts-phonon` の extra で PyPI から入る |
 | audio.cpp（0xShug0/audio.cpp） | Apache-2.0 | © 2026 ShugoAI LLC。`Qwen3-TTS-CPP`・`Supertonic-3`・`LFM2.5-Audio`・Irodori（audio.cpp 版）の実行系。セットアップ時に GitHub Releases の実行ファイルを `audio.cpp/build/windows-cuda-release/bin/` に配置する。GitHub の API はライセンスを「Other」と判定するが、LICENSE の本文は Apache-2.0（2026-11-22 確認） |
 
 ### MaAI（VAP によるターンテイキング・相槌・頷き）
@@ -110,6 +112,8 @@ GUI には PySide6（LGPL-3.0）を使用しており、PyQt6（GPL）は使用�
 | Irodori-TTS v5（speech.cpp） | Aratako/Irodori-TTS-v5-Small-MF（GGUF は sakasegawa/Irodori-TTS-v5-Small-MF-GGUF。コーデックは Aratako/Semantic-DACVAE-Japanese-32dim） | MIT（モデル・GGUF ともモデルカードの表記。GGUF にはコーデックの元のモデルの Apache-2.0 のライセンス文も付いている。2026-12-11 確認） |
 | Irodori-TTS（audio.cpp 版） | Aratako/Irodori-TTS-500M-v3、Aratako/Irodori-TTS-v4.1-Small-MF、Aratako/Irodori-TTS-600M-v3-VoiceDesign（GGUF は audio-cpp/audio.cpp-gguf） | MIT（どれもモデルカードの表記。2026-11-22・12-04 確認） |
 | Irodori の既定の声（`assets/voices/irodori_default_voice.wav`） | Aratako/Irodori-TTS-600M-v3-VoiceDesign で、参照音声なしに声の説明文「若い女性の声で、高すぎない自然な高さで明るくはきはきと話す」（seed 3）から作った合成音声。実在の人の声の録音・クローンではない | モデルは MIT。モデルカードの倫理上の制限（本人の同意なく実在の人の声を真似ない・人を欺く音声を作らない）に従って使う |
+| Irodori-TTS v5 PDD（speech.cpp） | dena-ai/Irodori-TTS-v5-Small-PDD-4step（GGUF は sakasegawa/Irodori-TTS-v5-Small-PDD-4step-GGUF） | MIT（モデルカードの表記。なりすましなどの禁止事項つき。2026-12-17 確認） |
+| Phonon-40M | gradium/phonon-40m-ja | **CC BY-NC 4.0（非商用）**。Hugging Face で利用条件への同意が必要 |
 | LFM2.5-Audio | LiquidAI/LFM2.5-Audio-1.5B-JP（GGUF は LiquidAI/LFM2.5-Audio-1.5B-JP-GGUF） | **LFM Open License v1.0（年商 1000 万米ドル以上の法人は商用利用不可）**。非商用・研究目的の利用と、年商がそれ未満の商用利用は可 |
 | Tsukasa | Respair/Tsukasa_Speech | **CC BY-NC 4.0（非商用）** |
 | Supertonic-3 | Supertone/supertonic-3（GGUF は audio-cpp/audio.cpp-gguf） | BigScience Open RAIL-M（用途の制限あり。推論コードは MIT） |

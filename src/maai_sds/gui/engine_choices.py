@@ -45,8 +45,8 @@ def _grouped(groups: tuple[tuple[str, tuple[EngineChoice, ...]], ...]) -> tuple[
 # 一覧を閉じたとき（選んだ 1 行だけが見えるとき）にも実行系が分かるようにするため。
 ASR_ENGINE_CHOICES: tuple[EngineChoice, ...] = _grouped((
     ("sherpa-onnx", (
-        EngineChoice("ReazonSpeech k2（sherpa-onnx）", "sherpa-onnx"),
         EngineChoice("Kanaria v1.0（sherpa-onnx）", "kanaria-onnx"),
+        EngineChoice("ReazonSpeech k2（sherpa-onnx）", "sherpa-onnx"),
         EngineChoice("Qwen3-ASR（sherpa-onnx）", "qwen3-asr-onnx"),
         EngineChoice("Parakeet TDT-CTC ja（sherpa-onnx）", "parakeet-onnx"),
         EngineChoice("Nemotron 3.5 streaming（sherpa-onnx）", "nemotron-onnx"),
@@ -80,12 +80,17 @@ TTS_ENGINE_CHOICES: tuple[EngineChoice, ...] = _grouped((
         EngineChoice("VOICEVOX（VOICEVOX Core）", "VOICEVOX-Core"),
     )),
     ("speech.cpp", (
+        EngineChoice("Irodori-TTS v5 Small PDD・速い（speech.cpp）", "Irodori-v4",
+                     ((_IRODORI_BACKEND, "speechcpp"), (_IRODORI_SPEECHCPP_MODEL, "irodori-tts-v5-pdd4:q8_0"))),
         EngineChoice("Irodori-TTS v4.1 Small MF（speech.cpp）", "Irodori-v4",
                      ((_IRODORI_BACKEND, "speechcpp"), (_IRODORI_SPEECHCPP_MODEL, "irodori-tts-mf:q8_0"))),
         EngineChoice("Irodori-TTS v4.1 Small MF Yomi・読み改善（speech.cpp）", "Irodori-v4",
                      ((_IRODORI_BACKEND, "speechcpp"), (_IRODORI_SPEECHCPP_MODEL, "yomi-mf"))),
         EngineChoice("Irodori-TTS v5 Small MF（speech.cpp）", "Irodori-v4",
                      ((_IRODORI_BACKEND, "speechcpp"), (_IRODORI_SPEECHCPP_MODEL, "irodori-tts-v5-mf:q8_0"))),
+    )),
+    ("irodori-cpu", (
+        EngineChoice("Irodori-TTS v5 Small MF・CPUだけ（irodori-cpu）", "Irodori-v4", ((_IRODORI_BACKEND, "irodori-cpu"),)),
     )),
     ("audio.cpp", (
         EngineChoice("Irodori-TTS 500M v3（audio.cpp）", "Irodori-v4",
@@ -103,6 +108,9 @@ TTS_ENGINE_CHOICES: tuple[EngineChoice, ...] = _grouped((
     ("PyTorch", (
         EngineChoice("Irodori-TTS（PyTorch）", "Irodori-v4", ((_IRODORI_BACKEND, "pytorch"),)),
         EngineChoice("Tsukasa Speech（PyTorch）", "Tsukasa"),
+    )),
+    ("ptts", (
+        EngineChoice("Phonon 40M ja・CPUだけ・非商用（ptts）", "Phonon-40M"),
     )),
     ("RealtimeTTS", (
         EngineChoice("Kokoro（RealtimeTTS）", "Kokoro-RealtimeTTS"),

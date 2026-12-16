@@ -341,6 +341,7 @@ class MMDAgentController(
             "Kokoro-RealtimeTTS": "jf_alpha",
             "Qwen3-TTS-CPP": "Vivian",
             "LFM2.5-Audio": "",
+            "Phonon-40M": "",
             "Cartesia-Realtime": "f786b574-daa5-4673-aa0c-cbe3e8534c02",
             "AivisSpeech": "888753761",
             "Supertonic-3": "F1",
@@ -1266,6 +1267,7 @@ class MMDAgentController(
         is_kokoro_realtime = (engine == "Kokoro-RealtimeTTS")
         is_qwen_cpp = (engine == "Qwen3-TTS-CPP")
         is_lfm2_audio = (engine == "LFM2.5-Audio")
+        is_phonon = (engine == "Phonon-40M")
         is_cartesia = (engine == "Cartesia-Realtime")
         is_aivis = (engine == "AivisSpeech")
         is_supertonic = (engine == "Supertonic-3")
@@ -1286,6 +1288,8 @@ class MMDAgentController(
         self.qwen_cpp_stop_btn.setVisible(is_qwen_cpp)
         self.lfm2_audio_launch_btn.setVisible(is_lfm2_audio)
         self.lfm2_audio_stop_btn.setVisible(is_lfm2_audio)
+        self.phonon_launch_btn.setVisible(is_phonon)
+        self.phonon_stop_btn.setVisible(is_phonon)
         self.aivis_launch_btn.setVisible(is_aivis)
         self.aivis_stop_btn.setVisible(is_aivis)
         self.supertonic_launch_btn.setVisible(is_supertonic)
@@ -1301,6 +1305,7 @@ class MMDAgentController(
             is_template
             or is_qwen_cpp
             or is_lfm2_audio
+            or is_phonon
             or is_kokoro_realtime
             or is_cartesia
             or is_voicevox_core
@@ -1316,6 +1321,7 @@ class MMDAgentController(
         self.voicevox_core_settings_box.setVisible(is_voicevox_core)
         self.qwen3_tts_cpp_settings_box.setVisible(is_qwen_cpp)
         self.lfm2_audio_settings_box.setVisible(is_lfm2_audio)
+        self.phonon_settings_box.setVisible(is_phonon)
         self.cartesia_tts_settings_box.setVisible(is_cartesia)
         self.aivisspeech_settings_box.setVisible(is_aivis)
         self.supertonic_settings_box.setVisible(is_supertonic)
@@ -1324,8 +1330,8 @@ class MMDAgentController(
         self.template_tts_settings_box.setVisible(is_template)
         self.tts_voice_label.setVisible(True)
         self.tts_voice_edit.setVisible(True)
-        # LFM2.5-Audio はモデルの声 1 つだけで選べない。
-        self.tts_voice_edit.setEnabled(not is_lfm2_audio)
+        # LFM2.5-Audio・Phonon はモデルの声 1 つだけで選べない。
+        self.tts_voice_edit.setEnabled(not (is_lfm2_audio or is_phonon))
         if is_voicevox:
             self.tts_voice_label.setText("話者ID（VOICEVOX）")
         elif is_voicevox_core:
@@ -1336,6 +1342,8 @@ class MMDAgentController(
             self.tts_voice_label.setText("話者（Qwen3-TTS C++）")
         elif is_lfm2_audio:
             self.tts_voice_label.setText("声（LFM2.5-Audio は選べません）")
+        elif is_phonon:
+            self.tts_voice_label.setText("声（Phonon は選べません）")
         elif is_cartesia:
             self.tts_voice_label.setText("音声ID（Cartesia）")
         elif is_aivis:
@@ -1438,6 +1446,7 @@ class MMDAgentController(
             ("kokoro_realtimetts_launch_btn", "kokoro_realtimetts_stop_btn"),
             ("qwen_cpp_launch_btn", "qwen_cpp_stop_btn"),
             ("lfm2_audio_launch_btn", "lfm2_audio_stop_btn"),
+            ("phonon_launch_btn", "phonon_stop_btn"),
             ("aivis_launch_btn", "aivis_stop_btn"),
             ("supertonic_launch_btn", "supertonic_stop_btn"),
             ("irodori_launch_btn", "irodori_stop_btn"),
@@ -1534,6 +1543,11 @@ class MMDAgentController(
                     edit.setText(default)
             return
 
+        if engine == "Phonon-40M":
+            if not self.phonon_model_dir_edit.text().strip():
+                self.phonon_model_dir_edit.setText("phonon_models/phonon-40m-ja")
+            return
+
         if engine == "LFM2.5-Audio":
             lfm2_defaults = (
                 (self.lfm2_audio_host_edit, "127.0.0.1"),
@@ -1601,7 +1615,7 @@ class MMDAgentController(
 
     def _auto_stop_engine_process(self, engine: str) -> None:
         try:
-            if engine in {"AivisSpeech", "Supertonic-3", "Qwen3-TTS-CPP", "LFM2.5-Audio", "Irodori-v4", "Tsukasa"}:
+            if engine in {"AivisSpeech", "Supertonic-3", "Qwen3-TTS-CPP", "LFM2.5-Audio", "Phonon-40M", "Irodori-v4", "Tsukasa"}:
                 if self._tts_worker_ready_event.is_set() and self._tts_worker_engine == engine:
                     self._teardown_tts_ipc()
                     self._log_stream(f"エンジン切替により {engine} TTS worker を停止")
@@ -1780,7 +1794,7 @@ class MMDAgentController(
         self._restore_engine_voice(engine)
         self._apply_engine_defaults(engine)
         self._save_current_engine_voice(engine)
-        if engine not in ("Kokoro-RealtimeTTS", "Cartesia-Realtime", "VOICEVOX-Core", "Qwen3-TTS-CPP", "LFM2.5-Audio"):
+        if engine not in ("Kokoro-RealtimeTTS", "Cartesia-Realtime", "VOICEVOX-Core", "Qwen3-TTS-CPP", "LFM2.5-Audio", "Phonon-40M"):
             if engine == "VOICEVOX" and self.tts_port_edit.text().strip() == "":
                 self.tts_port_edit.setText("50021")
             if self._get_tts_input_port() is None:
@@ -2938,7 +2952,7 @@ class MMDAgentController(
                     top = self.asr_compare_top_engine_combo.currentText().strip()
                     bottom = self.asr_compare_bottom_engine_combo.currentText().strip()
                     return f"比較 {top} + {bottom}"
-                engine = _engine_label(self.asr_engine_combo) or "sherpa-onnx"
+                engine = _engine_label(self.asr_engine_combo) or "kanaria-onnx"
                 vad = self.asr_vad_backend_combo.currentText().strip() or "maai"
                 turn = self.asr_turn_backend_combo.currentText().strip() or "maai"
                 return f"{engine} / VAD:{vad} / Turn:{turn}"
@@ -4954,7 +4968,7 @@ class MMDAgentController(
                     QMessageBox.warning(self, "音声入力の起動エラー", str(ex))
                     self.status_label.setText("状態：音声入力の起動失敗")
                     return
-            engine = self.asr_engine_combo.currentText().strip() or "sherpa-onnx"
+            engine = self.asr_engine_combo.currentText().strip() or "kanaria-onnx"
             compare_enabled = bool(self.asr_compare_mode_check.isChecked())
             compare_top = self.asr_compare_top_engine_combo.currentText().strip() or "sherpa-onnx"
             compare_bottom = self.asr_compare_bottom_engine_combo.currentText().strip() or "faster-whisper"
@@ -4997,7 +5011,7 @@ class MMDAgentController(
             QMessageBox.warning(self, "ASR設定エラー", str(ex))
             return
 
-        engine = self.asr_engine_combo.currentText().strip() or "sherpa-onnx"
+        engine = self.asr_engine_combo.currentText().strip() or "kanaria-onnx"
         qwen_model = self._effective_qwen_weight_path()
         qwen_gpu_util = self.asr_qwen_gpu_util_edit.text().strip() or "0.8"
         qwen_max_model_len = self.asr_qwen_max_model_len_edit.text().strip() or "4096"
@@ -5225,7 +5239,7 @@ class MMDAgentController(
                 self._set_asr_controls_state()
                 return
 
-        engine = self.asr_engine_combo.currentText().strip() or "sherpa-onnx"
+        engine = self.asr_engine_combo.currentText().strip() or "kanaria-onnx"
         if engine == "chirp3-asr":
             self.status_label.setText("状態：ASR起動")
         else:
@@ -6101,7 +6115,7 @@ class MMDAgentController(
                         "api_key_env": self.cartesia_tts_api_key_env_edit.text().strip() or "CARTESIA_API_KEY",
                     }
                 )
-            elif engine in ("AivisSpeech", "Supertonic-3", "Qwen3-TTS-CPP", "LFM2.5-Audio", "Irodori-v4", "Tsukasa"):
+            elif engine in ("AivisSpeech", "Supertonic-3", "Qwen3-TTS-CPP", "LFM2.5-Audio", "Phonon-40M", "Irodori-v4", "Tsukasa"):
                 inputs = self._build_tts_inputs(engine=engine, utterance=utterance)
             elif engine == "TEMPLATE":
                 inputs = self._build_tts_inputs(engine=engine, utterance=utterance)

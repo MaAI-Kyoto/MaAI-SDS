@@ -174,7 +174,7 @@ class SettingsTest(unittest.TestCase):
         # VOICEVOX Core は番号で指定する
         spec = vds.build_user_tts_spec({**cfg, "user_tts_engine": "VOICEVOX-Core", "user_tts_voice": "3"})
         self.assertEqual((spec["inputs"]["voice"], spec["note"]), ("3", ""))
-        self.assertEqual(set(vds.USER_TTS_VOICE_HINTS), set(vds.USER_TTS_ENGINES) - {"Tsukasa", "LFM2.5-Audio"})
+        self.assertEqual(set(vds.USER_TTS_VOICE_HINTS), set(vds.USER_TTS_ENGINES) - {"Tsukasa", "LFM2.5-Audio", "Phonon-40M"})
 
     def test_engine_list_matches_the_tts_worker(self) -> None:
         from maai_sds.tts.worker import ENGINE_FACTORIES

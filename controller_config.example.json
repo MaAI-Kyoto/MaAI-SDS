@@ -8,7 +8,7 @@
   "asr_compare_top_engine": "sherpa-onnx",
   "asr_compute_type": "int8_float16",
   "asr_device": "cuda",
-  "asr_engine": "sherpa-onnx",
+  "asr_engine": "kanaria-onnx",
   "asr_external_audio_host": "127.0.0.1",
   "asr_external_audio_port": "14600",
   "asr_external_host": "127.0.0.1",

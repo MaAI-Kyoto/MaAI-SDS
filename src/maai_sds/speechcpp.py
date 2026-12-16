@@ -41,7 +41,7 @@ import numpy as np
 
 from . import paths as _paths
 
-VERSION = "0.16.0"
+VERSION = "0.19.0"
 MODEL_DIR_NAME = "speechcpp_models"
 
 # 選べるモデル。名前は `speech models` の NAME[:TYPE]。数値は awesome-japanese-speech の実測
@@ -55,6 +55,21 @@ ASR_MODELS: tuple[tuple[str, str], ...] = (
 )
 DEFAULT_ASR_MODEL = "haas-ja-v1.0"
 DEFAULT_IRODORI_MODEL = "irodori-tts-mf:q8_0"
+
+
+# DeNA が v5 を 4 ステップに蒸留したもの（speech.cpp 0.19.0 以降）。手数はモデルで決まっていて steps を受け付けない。
+# 音に戻す部分は、DeNA が同時に公開した軽いもの（w768）を使う。1 文 121 ms・UTMOS 3.46 で、v5 MF（161 ms・3.11）より
+# 速く自然（awesome-japanese-speech の実測）。
+IRODORI_V5_PDD4 = "irodori-tts-v5-pdd4:q8_0"
+
+
+def irodori_takes_steps(model: str) -> bool:
+    return "-pdd" not in (model or "").lower()
+
+
+def irodori_request_options(model: str) -> dict[str, object]:
+    """モデルごとに、合成のたびに付けるオプション。"""
+    return {} if irodori_takes_steps(model) else {"codec_decoder": "w768-48k"}
 
 
 def exe_name() -> str:
@@ -185,7 +200,12 @@ class SpeechCppError(RuntimeError):
 
 
 class SpeechCppWorker:
-    """`speech worker MODEL` を 1 つ動かし、要求を 1 つずつ投げる。スレッドから呼んでよい。"""
+    """`speech worker MODEL` を 1 つ動かし、要求を 1 つずつ投げる。スレッドから呼んでよい。
+
+    同じプロトコルを話す irodori-cpu（irodori_cpu.py）は、`program`・`_find_exe`・`_command` を差し替えて使う。
+    """
+
+    program = "speech.cpp"
 
     def __init__(
         self,
@@ -204,7 +224,7 @@ class SpeechCppWorker:
         self.want_device = device
         self.threads = int(threads or 0)
         self.options = {k: v for k, v in (options or {}).items() if v is not None and v != ""}
-        self.exe = require_exe(exe)
+        self.exe = self._find_exe(exe)
         self.on_log = on_log or (lambda _m: None)
         self.ready_timeout_sec = ready_timeout_sec
         self.device = ""
@@ -215,8 +235,10 @@ class SpeechCppWorker:
         self._ids = itertools.count(1)
         self._stderr_tail: list[str] = []
 
-    # ------------------------------------------------------------------ 起動・終了
-    def start(self) -> "SpeechCppWorker":
+    def _find_exe(self, exe: str) -> Path:
+        return require_exe(exe)
+
+    def _command(self) -> list[str]:
         self.device = choose_device(self.want_device, list_devices(self.exe))
         args = [str(self.exe), "worker", self.model, "--device", self.device]
         if self.threads > 0:
@@ -228,6 +250,11 @@ class SpeechCppWorker:
             else:
                 args += [flag, str(value)]
         self.on_log(f"speech.cpp {VERSION}: {self.model} を {self.device} で起動します（モデル: {model_dir()}）")
+        return args
+
+    # ------------------------------------------------------------------ 起動・終了
+    def start(self) -> "SpeechCppWorker":
+        args = self._command()
         warning = long_path_warning()
         if warning:
             self.on_log(warning)
@@ -249,13 +276,13 @@ class SpeechCppWorker:
                     f"speech.cpp が古く、このモデル（{self.model}）に対応していないおそれがあります（{VERSION} が必要です）。"
                     "「エンジン管理」でこのエンジンにチェックを入れて「適用」すると、新しい版に入れ替わります。詳細: "
                 )
-            raise SpeechCppError(f"speech.cpp が起動できません: {hint}{text}")
+            raise SpeechCppError(f"{self.program} が起動できません: {hint}{text}")
         if msg.get("type") != "ready":
             self.close()
-            raise SpeechCppError(f"speech.cpp の応答が想定外です: {msg}")
+            raise SpeechCppError(f"{self.program} の応答が想定外です: {msg}")
         self.info = msg.get("model") or {}
         self.on_log(
-            f"speech.cpp: {self.model} ready in {time.perf_counter() - t0:.1f}s "
+            f"{self.program}: {self.model} ready in {time.perf_counter() - t0:.1f}s "
             f"device={self.info.get('device', self.device)}"
         )
         return self
@@ -331,12 +358,12 @@ class SpeechCppWorker:
     def _send(self, obj: dict) -> None:
         proc = self._proc
         if proc is None or proc.poll() is not None or proc.stdin is None:
-            raise SpeechCppError(f"speech.cpp が終了しています{self._tail()}")
+            raise SpeechCppError(f"{self.program} が終了しています{self._tail()}")
         try:
             proc.stdin.write((json.dumps(obj, ensure_ascii=False) + "\n").encode("utf-8"))
             proc.stdin.flush()
         except OSError as ex:
-            raise SpeechCppError(f"speech.cpp へ送れません: {ex}{self._tail()}") from ex
+            raise SpeechCppError(f"{self.program} へ送れません: {ex}{self._tail()}") from ex
 
     def _until_end(
         self,
@@ -348,7 +375,7 @@ class SpeechCppWorker:
             msg = self._next(600.0, waiting=rid)
             if msg.get("id") != rid:
                 if msg.get("type") == "error" and msg.get("id") is None:
-                    raise SpeechCppError(f"speech.cpp: {_error_text(msg)}")
+                    raise SpeechCppError(f"{self.program}: {_error_text(msg)}")
                 continue
             kind = msg.get("type")
             if kind == "chunk" and chunks is not None:
@@ -359,24 +386,24 @@ class SpeechCppWorker:
             elif kind == "end":
                 return msg
             elif kind == "error":
-                raise SpeechCppError(f"speech.cpp: {_error_text(msg)}")
+                raise SpeechCppError(f"{self.program}: {_error_text(msg)}")
             elif kind == "cancelled":
-                raise SpeechCppError("speech.cpp: 要求が取り消されました")
+                raise SpeechCppError(f"{self.program}: 要求が取り消されました")
 
     def _next(self, timeout: float, *, waiting: str) -> dict:
         deadline = time.monotonic() + timeout
         while True:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                raise SpeechCppError(f"speech.cpp の応答がありません（{waiting}、{timeout:.0f} 秒）{self._tail()}")
+                raise SpeechCppError(f"{self.program} の応答がありません（{waiting}、{timeout:.0f} 秒）{self._tail()}")
             try:
                 msg = self._out.get(timeout=min(1.0, remaining))
             except queue.Empty:
                 if self._proc is None or self._proc.poll() is not None:
-                    raise SpeechCppError(f"speech.cpp が終了しました{self._tail()}") from None
+                    raise SpeechCppError(f"{self.program} が終了しました{self._tail()}") from None
                 continue
             if msg is None:
-                raise SpeechCppError(f"speech.cpp が終了しました{self._tail()}")
+                raise SpeechCppError(f"{self.program} が終了しました{self._tail()}")
             return msg
 
     def _read_stdout(self) -> None:
@@ -389,7 +416,7 @@ class SpeechCppWorker:
             try:
                 msg = json.loads(line)
             except json.JSONDecodeError:
-                self.on_log(f"speech.cpp: 解釈できない出力: {line[:200]}")
+                self.on_log(f"{self.program}: 解釈できない出力: {line[:200]}")
                 continue
             if isinstance(msg, dict) and msg.get("type") != "progress":
                 self._out.put(msg)
@@ -404,7 +431,7 @@ class SpeechCppWorker:
                 continue
             self._stderr_tail = (self._stderr_tail + [line])[-20:]
             # 初回のモデル取得（数百 MB〜数 GB）の進み具合が出るので、ログへ流す
-            self.on_log(f"speech.cpp: {line}")
+            self.on_log(f"{self.program}: {line}")
 
     def _tail(self) -> str:
         return ("\n" + "\n".join(self._stderr_tail[-8:])) if self._stderr_tail else ""

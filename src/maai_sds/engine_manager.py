@@ -53,9 +53,22 @@ _VOICEVOX_RUNTIME_PREFIX = "voicevox_runtime/"
 
 _ENGINE_DEFINITIONS = (
     EngineInfo("asr-faster-whisper", "Faster-Whisper", "asr-faster-whisper", "faster_whisper"),
+    # 既定の ASR。モデルは setup_env（setup_assets の既定のステップ）でも取る。
+    EngineInfo(
+        "asr-kanaria", "Kanaria v1.0（sherpa-onnx）", "asr-sherpa", "sherpa_onnx",
+        setup_steps=("KanariaModel",),
+        probe_paths=(
+            "sherpa-onnx-kanaria-v1.0/encoder.q8.onnx",
+            "sherpa-onnx-kanaria-v1.0/decoder.onnx",
+            "sherpa-onnx-kanaria-v1.0/joiner.onnx",
+            "sherpa-onnx-kanaria-v1.0/tokens.txt",
+        ),
+        download_gb=0.3,
+    ),
     EngineInfo(
         "asr-sherpa", "ReazonSpeech（sherpa-onnx）", "asr-sherpa", "sherpa_onnx",
         setup_steps=("SherpaModels",),
+        probe_paths=("sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01/tokens.txt",),
         download_gb=0.7,
     ),
     EngineInfo(
@@ -106,17 +119,6 @@ _ENGINE_DEFINITIONS = (
     ),
     # sherpa-onnx OfflineRecognizer 系。sherpa-onnx 本体は asr-sherpa の extra で入るので、
     # ここで要るのは各モデルの取得だけ（probe_paths は展開済みかどうかの判定）。
-    EngineInfo(
-        "asr-kanaria", "Kanaria v1.0（sherpa-onnx）", "asr-sherpa", "sherpa_onnx",
-        setup_steps=("KanariaModel",),
-        probe_paths=(
-            "sherpa-onnx-kanaria-v1.0/encoder.q8.onnx",
-            "sherpa-onnx-kanaria-v1.0/decoder.onnx",
-            "sherpa-onnx-kanaria-v1.0/joiner.onnx",
-            "sherpa-onnx-kanaria-v1.0/tokens.txt",
-        ),
-        download_gb=0.3,
-    ),
     EngineInfo(
         "asr-sensevoice", "SenseVoiceSmall（sherpa-onnx）", "asr-sherpa", "sherpa_onnx",
         setup_steps=("SenseVoiceModel",),
@@ -195,6 +197,20 @@ _ENGINE_DEFINITIONS = (
         probe_paths=("vendor/speechcpp/speech.exe", "speechcpp_models/sakasegawa--Irodori-TTS-v5-Small-MF-GGUF"),
         download_gb=1.7,
     ),
+    # DeNA の Irodori v5 Small PDD（4 ステップ。speech.cpp 0.19.0 以降）。
+    EngineInfo(
+        "tts-irodori-v5-pdd", "Irodori v5 Small PDD（speech.cpp・速い）", None, None,
+        setup_steps=("SpeechCppRuntime", "SpeechCppIrodoriV5PddModel"),
+        probe_paths=("vendor/speechcpp/speech.exe", "speechcpp_models/sakasegawa--Irodori-TTS-v5-Small-PDD-4step-GGUF"),
+        download_gb=1.8,
+    ),
+    # Irodori v5 Small MF を CPU だけで動かす irodori-cpu。モデルは speech.cpp の v5 Small MF と共用する。
+    EngineInfo(
+        "tts-irodori-cpu", "Irodori v5 Small MF（irodori-cpu・CPU だけ）", None, None,
+        setup_steps=("IrodoriCpuRuntime", "IrodoriCpuModel"),
+        probe_paths=("vendor/irodori-cpu/irodori-cpu.exe", "speechcpp_models/sakasegawa--Irodori-TTS-v5-Small-MF-GGUF"),
+        download_gb=1.7,
+    ),
     # Irodori-TTS の audio.cpp 版（500M v3 / v4.1 Small MF / 600M v3 VoiceDesign。irodori_backend = audiocpp）。
     EngineInfo(
         "tts-irodori-audiocpp", "Irodori（audio.cpp）", None, None,
@@ -262,6 +278,16 @@ _ENGINE_DEFINITIONS = (
         ),
         download_gb=1.8,
         shared_runtime="audiocpp",
+    ),
+    # Gradium の Phonon 40M ja。モデルは非商用で、Hugging Face で利用条件への同意とログインが要る。
+    EngineInfo(
+        "tts-phonon", "Phonon 40M ja（ptts・CPU・非商用）", "tts-phonon", "ptts",
+        setup_steps=("PhononModel",),
+        probe_paths=tuple(
+            f"phonon_models/phonon-40m-ja/{name}"
+            for name in ("config.json", "tokenizer.json", "default-voice.safetensors", "model.q8.gguf")
+        ),
+        download_gb=0.1,
     ),
     EngineInfo("tts-template", "TEMPLATE（HTTP）", None, None),
 )
@@ -340,7 +366,7 @@ def _posixify_probe_path(raw: str) -> str | None:
         if sys.platform == "darwin":
             return "audio.cpp/build/macos-metal-release/bin/audiocpp_server"
         return "audio.cpp/build/linux-cuda-release/bin/audiocpp_server"
-    if text.endswith("speechcpp/speech.exe"):
+    if text.endswith(("speechcpp/speech.exe", "irodori-cpu/irodori-cpu.exe")):
         return text[: -len(".exe")]
     if text == _VOICEVOX_ORT_PROBE:
         # setup_assets.sh が置く名前（tts/engines.py の _DEFAULT_VOICEVOX_ORT_FILE と同じ）

@@ -126,6 +126,8 @@ scripts/*
 # Qwen3-ASR ONNX の fp32 / 1.7B は GitHub に無い。setup_assets の
 # Qwen3AsrOnnxFp32Model / Qwen3AsrOnnx17BModel が ModelScope 取得に使う。
 !scripts/download_qwen3_onnx.py
+# irodori-cpu の Windows 版のビルド一式（非公式の直しと、Releases に置く zip の作り方）。
+!scripts/irodori_cpu/
 !scripts/vendor_three.py
 # カスタム sherpa-onnx のビルド一式。プリビルドを配布していない環境（他プラットフォーム、
 # sherpa を上げたい保守作業）ではここから再現する必要があるので追跡する。
@@ -226,6 +228,9 @@ host_uploads/*
 vendor/sherpa_onnx_prebuilt/
 # speech.cpp の実行ファイル（setup_assets の SpeechCppRuntime）とモデル（speech.cpp が取ってくる）
 vendor/speechcpp/
+# irodori-cpu の実行ファイル（setup_assets の IrodoriCpuRuntime）と、Phonon のモデル
+vendor/irodori-cpu/
+phonon_models/
 speechcpp_models/
 
 # GPU 構成 / CPU 構成の選択（scripts/setup_env.ps1 の -Device が書く）。

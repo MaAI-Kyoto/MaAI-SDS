@@ -27,7 +27,7 @@
       - chirp3-asr の GCP 認証       → GOOGLE_APPLICATION_CREDENTIALS 等を手動設定
 
 .PARAMETER SkipSherpaModels
-    sherpa-onnx 日本語 zipformer（既定の ASR）を取得しない。
+    既定の ASR のモデル（Kanaria v1.0。sherpa-onnx で動かす）を取得しない。
 .PARAMETER SkipSmartTurn
     smart-turn ONNX を取得しない。
 .PARAMETER SkipVoicevoxRuntime
@@ -217,9 +217,9 @@ function Install-NemotronPreprocessor([string]$ModelDir) {
 }
 
 function Invoke-SherpaModels {
-    Write-Step "sherpa-onnx 日本語 zipformer（ReazonSpeech。既定の ASR）"
-    # Qwen3-ASR ONNX（Qwen3AsrOnnxModel）と Nemotron ONNX（NemotronOnnxModels）は、
-    # エンジン管理で選んだときだけ取る。
+    Write-Step "sherpa-onnx 日本語 zipformer（ReazonSpeech）"
+    # 既定の ASR は Kanaria（KanariaModel）。ReazonSpeech・Qwen3-ASR ONNX（Qwen3AsrOnnxModel）・
+    # Nemotron ONNX（NemotronOnnxModels）は、エンジン管理で選んだときだけ取る。
     Get-SherpaTarball "sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01.tar.bz2" "tokens.txt"
 }
 
@@ -296,8 +296,8 @@ function Invoke-CohereAsrModel {
 # speech.cpp（MIT、https://github.com/nyosegawa/speech.cpp）。GPU は Vulkan で動くので CUDA は要らない。
 # 公式のインストーラーはユーザーの PATH を書き換えるので使わず、版と SHA-256 を固定して zip を取る。
 # 版を上げるときは src/maai_sds/speechcpp.py の VERSION と、setup_assets.sh の値もそろえる。
-$SpeechCppVersion = "0.16.0"
-$SpeechCppZipSha256 = "b659f3cefd35909c14749cb8f7fff4c75550dd4bd510e0954d0b8393412e6e03"
+$SpeechCppVersion = "0.19.0"
+$SpeechCppZipSha256 = "b9f5b6f25525c8cf1573e786a306d90568cae4e5e4518726a5474e55705f358b"
 
 function Invoke-SpeechCppRuntime {
     Write-Step "speech.cpp $SpeechCppVersion（Windows x64・Vulkan）"
@@ -359,6 +359,12 @@ function Invoke-SpeechCppIrodoriV5Model {
     Invoke-SpeechCppPull "irodori-tts-v5-mf:q8_0"
 }
 
+function Invoke-SpeechCppIrodoriV5PddModel {
+    Write-Step "speech.cpp の TTS モデル（Irodori-TTS v5 Small PDD 4-step・q8_0）"
+    Invoke-SpeechCppRuntime  # PDD は speech.cpp 0.19.0 以降でしか動かない
+    Invoke-SpeechCppPull "irodori-tts-v5-pdd4:q8_0"
+}
+
 # Irodori の Yomi-MF（v4.1 Small MF に Yomi の文章側を入れたもの）。speech.cpp のカタログに無いので、
 # アプリと同じ取り方（maai_sds.speechcpp.resolve_irodori_model）で speechcpp_models に置く。
 function Invoke-SpeechCppIrodoriYomiModel {
@@ -367,6 +373,57 @@ function Invoke-SpeechCppIrodoriYomiModel {
     & $venvPython -B -c "from maai_sds.speechcpp import resolve_irodori_model; print(resolve_irodori_model('yomi-mf', print))"
     if ($LASTEXITCODE -ne 0) { throw "Irodori Yomi-MF を取得できません" }
     Write-Ok "取得済み: Irodori Yomi-MF"
+}
+
+# ------------------------------------------- irodori-cpu（Irodori v5 を CPU だけで動かす実行系）
+# 公式（https://github.com/nyosegawa/irodori-cpu、Apache-2.0）は Windows に対応しないので、非公式の直しを
+# 当てて自分たちでビルドした zip を MaAI-SDS の Releases から取る（作り方は scripts\irodori_cpu\build_windows.ps1）。
+# 版を上げるときは src/maai_sds/irodori_cpu.py の VERSION と setup_assets.sh の値もそろえる。
+$IrodoriCpuVersion = "0.1.8"
+$IrodoriCpuBuild = "irodori-cpu-0.1.8-maai.1"
+$IrodoriCpuZipSha256 = "2ef21a006bec7996d60defc71449746fbdf4d75baca015aac6214ad9b0cb21cb"
+
+function Invoke-IrodoriCpuRuntime {
+    Write-Step "irodori-cpu $IrodoriCpuVersion（Windows x64・非公式ビルド）"
+    $dir = Join-Path $projectRoot "vendor\irodori-cpu"
+    $exe = Join-Path $dir "irodori-cpu.exe"
+    $marker = Join-Path $dir "BUILD.txt"
+    if ((Test-Path $exe) -and (Test-Path $marker) -and ((Get-Content $marker -Raw).Trim() -eq $IrodoriCpuBuild)) {
+        Write-Ok "既にあるためスキップ: $exe"
+        return
+    }
+    $zip = Join-Path $tmpRoot "irodori-cpu-windows.zip"
+    Invoke-Download "https://github.com/$releaseRepo/releases/download/$IrodoriCpuBuild/$IrodoriCpuBuild-windows-x64.zip" $zip
+    $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower()
+    if ($hash -ne $IrodoriCpuZipSha256) {
+        Remove-Item $zip -Force
+        throw "irodori-cpu の zip の SHA-256 が違います: $hash（期待値 $IrodoriCpuZipSha256）"
+    }
+    Expand-Zip $zip $dir
+    Remove-Item $zip -Force
+    if (-not (Test-Path $exe)) { throw "展開後も irodori-cpu.exe がありません: $exe" }
+    Set-Content -Path $marker -Value $IrodoriCpuBuild -Encoding ascii
+    Write-Ok "配置完了: $exe"
+}
+
+# モデルのファイルも置き場所も speech.cpp の v5 Small MF と同じ。どちらかで取ってあれば取り直さない。
+function Invoke-IrodoriCpuModel {
+    Write-Step "irodori-cpu の TTS モデル（Irodori-TTS v5 Small MF・q8_0）"
+    $models = if ($env:MAAI_SDS_SPEECHCPP_MODELS) { $env:MAAI_SDS_SPEECHCPP_MODELS } else { Join-Path $projectRoot "speechcpp_models" }
+    New-Item -ItemType Directory -Path $models -Force | Out-Null
+    $env:SPEECH_MODEL_DIR = $models
+    & (Join-Path $projectRoot "vendor\irodori-cpu\irodori-cpu.exe") pull "irodori-tts-v5-mf:q8_0"
+    if ($LASTEXITCODE -ne 0) { throw "irodori-cpu のモデルを取得できません" }
+    Write-Ok "取得済み: irodori-tts-v5-mf:q8_0（$models）"
+}
+
+# Phonon 40M ja（非商用の CC BY-NC 4.0。利用条件への同意と Hugging Face へのログインが要る）。
+function Invoke-PhononModel {
+    Write-Step "Phonon 40M ja（ptts）"
+    if (-not (Test-Path $venvPython)) { throw ".venv が無いため Phonon を取得できない（先に uv sync すること）" }
+    & $venvPython -B -m maai_sds.tts.engines_phonon (Join-Path $projectRoot "phonon_models\phonon-40m-ja")
+    if ($LASTEXITCODE -ne 0) { throw "Phonon のモデルを取得できません（上の案内を参照）" }
+    Write-Ok "取得済み: Phonon 40M ja"
 }
 
 function Invoke-SmartTurn {
@@ -923,7 +980,7 @@ function Invoke-VerifyAssets {
     # -Skip* で飛ばしたものは見ない。
     $checks = @()
     if (-not $SkipSherpaModels) {
-        $checks += @{ Name = "sherpa zipformer ja"; Path = "sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01\tokens.txt" }
+        $checks += @{ Name = "Kanaria v1.0"; Path = "sherpa-onnx-kanaria-v1.0\tokens.txt" }
     }
     if (-not $SkipSmartTurn) {
         $checks += @{ Name = "smart-turn ONNX"; Path = "smart-turn-v3.2-gpu.onnx" }
@@ -967,7 +1024,11 @@ if ($Only -ne "") {
         "SpeechCppAsrModel"     { Invoke-SpeechCppAsrModel }
         "SpeechCppIrodoriModel" { Invoke-SpeechCppIrodoriModel }
         "SpeechCppIrodoriYomiModel" { Invoke-SpeechCppIrodoriYomiModel }
+        "SpeechCppIrodoriV5PddModel" { Invoke-SpeechCppIrodoriV5PddModel }
         "SpeechCppIrodoriV5Model" { Invoke-SpeechCppIrodoriV5Model }
+        "IrodoriCpuRuntime" { Invoke-IrodoriCpuRuntime }
+        "IrodoriCpuModel"  { Invoke-IrodoriCpuModel }
+        "PhononModel"      { Invoke-PhononModel }
         "FunAsrNanoModel"  { Invoke-FunAsrNanoModel }
         "CohereAsrModel"   { Invoke-CohereAsrModel }
         "VoicevoxRuntime"  { Invoke-VoicevoxRuntime }
@@ -985,7 +1046,7 @@ if ($Only -ne "") {
     exit 0
 }
 
-if (-not $SkipSherpaModels)   { Invoke-SherpaModels }      else { Write-Warn "-SkipSherpaModels" }
+if (-not $SkipSherpaModels)   { Invoke-KanariaModel }      else { Write-Warn "-SkipSherpaModels" }
 if (-not $SkipSmartTurn)      { Invoke-SmartTurn }         else { Write-Warn "-SkipSmartTurn" }
 Invoke-WhisperPrefetch
 Invoke-UnidicDict -IfInstalled

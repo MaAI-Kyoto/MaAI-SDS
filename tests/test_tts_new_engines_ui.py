@@ -101,13 +101,14 @@ class IrodoriAudioCppSettingsTest(unittest.TestCase):
         self.assertEqual(APP_CONFIG_FIELD_BY_KEY["irodori_audiocpp_model"][2], "combo")
         self.assertIn("irodori_audiocpp_host", APP_CONFIG_FIELD_BY_KEY)
         self.assertIn("irodori_audiocpp_port", APP_CONFIG_FIELD_BY_KEY)
-        self.assertEqual(_combo_values("irodori_backend_combo"), ["speechcpp", "audiocpp", "pytorch"])
+        self.assertEqual(_combo_values("irodori_backend_combo"), ["speechcpp", "irodori-cpu", "audiocpp", "pytorch"])
         self.assertEqual(
             _combo_values("irodori_audiocpp_model_combo"),
             ["500m-v3", "v4.1-small-mf", "v4.1-small-mf-yomi", "600m-v3-voicedesign"]
         )
         self.assertEqual(
-            _combo_values("irodori_speechcpp_model_combo"), ["irodori-tts-mf:q8_0", "yomi-mf", "irodori-tts-v5-mf:q8_0"]
+            _combo_values("irodori_speechcpp_model_combo"),
+            ["irodori-tts-mf:q8_0", "yomi-mf", "irodori-tts-v5-mf:q8_0", "irodori-tts-v5-pdd4:q8_0"]
         )
 
 

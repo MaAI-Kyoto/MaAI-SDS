@@ -28,7 +28,8 @@ _OLD_ASR = {"sherpa-onnx", "qwen3-asr-onnx", "nemotron-onnx", "sensevoice-onnx",
             "cohere-asr-onnx", "funasr-nano-onnx", "speechcpp-asr", "faster-whisper", "qwen3-asr",
             "nemotron-asr", "external-asr-tcp"}
 _OLD_TTS = {"VOICEVOX", "VOICEVOX-Core", "Kokoro-RealtimeTTS", "Qwen3-TTS-CPP", "LFM2.5-Audio",
-            "Cartesia-Realtime", "AivisSpeech", "Supertonic-3", "Irodori-v4", "Tsukasa", "TEMPLATE"}
+            "Cartesia-Realtime", "AivisSpeech", "Supertonic-3", "Irodori-v4", "Tsukasa", "TEMPLATE",
+            "Phonon-40M"}
 
 
 class ChoiceTableTest(unittest.TestCase):

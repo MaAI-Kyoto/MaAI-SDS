@@ -30,6 +30,7 @@ WORKER_BACKED_ENGINES = frozenset(
         "Irodori-v4",
         "Tsukasa",
         "LFM2.5-Audio",
+        "Phonon-40M",
     }
 )
 
@@ -41,7 +42,7 @@ BRIDGE_BACKED_ENGINES = frozenset(
 )
 
 # 合成しながら音を少しずつ返すエンジン（`synthesize_stream` を持つ）。最初の声までの待ち時間が短くなる。
-# Irodori-v4 は speech.cpp 版・audio.cpp 版が少しずつ返し、PyTorch 版は 1 文をまとめて 1 回で渡す。
+# Irodori-v4 は speech.cpp 版・irodori-cpu 版・audio.cpp 版が少しずつ返し、PyTorch 版は 1 文をまとめて 1 回で渡す。
 BINARY_STREAM_ENGINES = frozenset(
     {
         # VOICEVOX-Core は文節単位に分けて合成する（tts/voicevox_chunked.py）。分割を切ったときは 1 文を 1 回で渡す。
@@ -51,6 +52,7 @@ BINARY_STREAM_ENGINES = frozenset(
         "Qwen3-TTS-CPP",
         "Irodori-v4",
         "LFM2.5-Audio",
+        "Phonon-40M",
     }
 )
 
@@ -82,6 +84,7 @@ def default_synth_timeout_sec(engine: str) -> float:
             "Supertonic-3": 60.0,
             "Irodori-v4": 180.0,
             "LFM2.5-Audio": 60.0,
+            "Phonon-40M": 60.0,
             "Tsukasa": 120.0,
         }.get((engine or "").strip(), 120.0),
     )

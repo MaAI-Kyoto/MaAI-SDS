@@ -33,7 +33,7 @@ const COMBO_STACK = {
 };
 
 const TTS_AUTO_STOP = new Set([
-  'VOICEVOX', 'VOICEVOX-Core', 'Kokoro-RealtimeTTS', 'Qwen3-TTS-CPP', 'LFM2.5-Audio',
+  'VOICEVOX', 'VOICEVOX-Core', 'Kokoro-RealtimeTTS', 'Qwen3-TTS-CPP', 'LFM2.5-Audio', 'Phonon-40M',
   'Cartesia-Realtime', 'AivisSpeech', 'Supertonic-3', 'Irodori-v4', 'Tsukasa',
 ]);
 
@@ -57,6 +57,7 @@ const TTS_VOICE_DEFAULTS = {
   'Kokoro-RealtimeTTS': 'jf_alpha',
   'Qwen3-TTS-CPP': 'Vivian',
   'LFM2.5-Audio': '',
+  'Phonon-40M': '',
   'Cartesia-Realtime': 'f786b574-daa5-4673-aa0c-cbe3e8534c02',
   AivisSpeech: '888753761',
   'Supertonic-3': 'F1',
@@ -71,6 +72,7 @@ const TTS_VOICE_LABELS = {
   'Kokoro-RealtimeTTS': '音声ID（Kokoro-RealtimeTTS）',
   'Qwen3-TTS-CPP': '話者（Qwen3-TTS C++）',
   'LFM2.5-Audio': '声（LFM2.5-Audio は選べません）',
+  'Phonon-40M': '声（Phonon は選べません）',
   'Cartesia-Realtime': '音声ID（Cartesia）',
   AivisSpeech: '話者スタイルID（AivisSpeech）',
   'Supertonic-3': 'プリセット音声（F1～F5／M1～M5）',
@@ -106,6 +108,8 @@ const TTS_BUTTON_ENGINE = {
   qwen_cpp_stop_btn: 'Qwen3-TTS-CPP',
   lfm2_audio_launch_btn: 'LFM2.5-Audio',
   lfm2_audio_stop_btn: 'LFM2.5-Audio',
+  phonon_launch_btn: 'Phonon-40M',
+  phonon_stop_btn: 'Phonon-40M',
   aivis_launch_btn: 'AivisSpeech',
   aivis_stop_btn: 'AivisSpeech',
   supertonic_launch_btn: 'Supertonic-3',
@@ -351,6 +355,7 @@ function ttsEnginesForGroup(title) {
   const rules = [
     [/Qwen3-TTS C\+\+|Qwen3-TTS-CPP/, ['Qwen3-TTS-CPP']],
     [/LFM2\.5-Audio/, ['LFM2.5-Audio']],
+    [/Phonon/, ['Phonon-40M']],
     [/VOICEVOX EXE|^VOICEVOX実行ファイル/, ['VOICEVOX']],
     [/VOICEVOX-Core/, ['VOICEVOX-Core']],
     [/^TTS接続/, ['TEMPLATE']],
@@ -712,8 +717,8 @@ function updateTtsVoiceLabel(engine) {
   const node = state.byAttr.get('tts_voice_edit');
   const label = node?.closest('.row')?.querySelector('label');
   if (label) label.textContent = TTS_VOICE_LABELS[engine] || '話者／音声';
-  // LFM2.5-Audio はモデルの声 1 つだけで選べない（Qt と同じく欄を無効にする）。
-  if (node) node.disabled = engine === 'LFM2.5-Audio';
+  // LFM2.5-Audio・Phonon はモデルの声 1 つだけで選べない（Qt と同じく欄を無効にする）。
+  if (node) node.disabled = engine === 'LFM2.5-Audio' || engine === 'Phonon-40M';
 }
 
 function fillIfEmpty(key, value) {
@@ -757,6 +762,10 @@ function applyEngineDefaults(engine) {
     fillIfEmpty('qwen3_tts_cpp_speaker', 'Vivian');
     fillIfEmpty('qwen3_tts_cpp_language', 'japanese');
     if (!voice) writeInput('tts_voice', 'Vivian');
+    return;
+  }
+  if (engine === 'Phonon-40M') {
+    fillIfEmpty('phonon_model_dir', 'phonon_models/phonon-40m-ja');
     return;
   }
   if (engine === 'LFM2.5-Audio') {

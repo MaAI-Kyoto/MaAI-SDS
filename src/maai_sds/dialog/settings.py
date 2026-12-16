@@ -323,7 +323,7 @@ def build_tts_inputs(
     """`controller.py:_build_tts_inputs` 相当。"""
     engine = normalize_tts_engine(engine)
     host = _loopback_host(cfg, "tts_host", "127.0.0.1") or "127.0.0.1"
-    if engine in ("Kokoro-RealtimeTTS", "Cartesia-Realtime", "VOICEVOX-Core", "AivisSpeech", "Supertonic-3", "Qwen3-TTS-CPP", "LFM2.5-Audio", "Irodori-v4", "Tsukasa"):
+    if engine in ("Kokoro-RealtimeTTS", "Cartesia-Realtime", "VOICEVOX-Core", "AivisSpeech", "Supertonic-3", "Qwen3-TTS-CPP", "LFM2.5-Audio", "Phonon-40M", "Irodori-v4", "Tsukasa"):
         port = 0
         base_path = ""
     else:
@@ -466,6 +466,12 @@ def build_tts_worker_config(cfg: dict, engine: str) -> dict[str, object]:
             "server_exe": cfg_str(cfg, "lfm2_audio_server_exe", _paths.default_audiocpp_server())
             or _paths.default_audiocpp_server(),
         }
+    if engine == "Phonon-40M":
+        # 声は選べない（モデルの声 1 つ）ので voice は渡さない
+        return {
+            "model_dir": cfg_str(cfg, "phonon_model_dir", "phonon_models/phonon-40m-ja") or "phonon_models/phonon-40m-ja",
+            "threads": int(_clamp(cfg_int(cfg, "phonon_threads", 8), 1, 64)),
+        }
     if engine == "Kokoro-RealtimeTTS":
         return {
             "voice": _tts_voice_for_engine(cfg, engine, "jf_alpha"),
@@ -532,7 +538,7 @@ def build_tts_worker_config(cfg: dict, engine: str) -> dict[str, object]:
         }
     if engine == "Irodori-v4":
         return {
-            # speechcpp（既定。speech.cpp・専用の環境が要らず速い）/ audiocpp（audio.cpp の 500M v3 /
+            # speechcpp（既定。speech.cpp・専用の環境が要らず速い）/ irodori-cpu（CPU だけ）/ audiocpp（audio.cpp の 500M v3 /
             # 600M v3 VoiceDesign）/ pytorch（.venv_irodori）
             "backend": cfg_str(cfg, "irodori_backend", "speechcpp") or "speechcpp",
             "audiocpp_model": cfg_str(cfg, "irodori_audiocpp_model", "500m-v3") or "500m-v3",
@@ -545,6 +551,8 @@ def build_tts_worker_config(cfg: dict, engine: str) -> dict[str, object]:
             "speechcpp_model": cfg_str(cfg, "irodori_speechcpp_model", "irodori-tts-mf:q8_0") or "irodori-tts-mf:q8_0",
             "speechcpp_device": cfg_str(cfg, "irodori_speechcpp_device", "gpu") or "gpu",
             "speechcpp_steps": int(_clamp(cfg_int(cfg, "irodori_speechcpp_steps", 4), 1, 40)),
+            "cpu_threads": int(_clamp(cfg_int(cfg, "irodori_cpu_threads", 8), 1, 64)),
+            "cpu_exe": cfg_str(cfg, "irodori_cpu_exe", ""),
             "seed": int(_clamp(cfg_int(cfg, "irodori_seed", 1), 0, 2**31 - 1)),
             "speechcpp_exe": cfg_str(cfg, "speechcpp_exe", ""),
             "irodori_python": _venv_python_setting(cfg, "irodori_python", ".venv_irodori"),
@@ -622,7 +630,7 @@ def _resolve_whisper_refs(cfg: dict) -> tuple[str, str, str]:
 
 def build_asr_config_dict(cfg: dict) -> dict[str, object]:
     """`controller.py:_build_asr_config_dict` 相当。"""
-    engine = cfg_str(cfg, "asr_engine", "sherpa-onnx") or "sherpa-onnx"
+    engine = cfg_str(cfg, "asr_engine", "kanaria-onnx") or "kanaria-onnx"
     whisper_name, whisper_hf, whisper_path = _resolve_whisper_refs(cfg)
     return {
         "asr_engine": engine,
@@ -837,6 +845,7 @@ USER_TTS_ENGINES: tuple[str, ...] = (
     "Tsukasa",
     "Qwen3-TTS-CPP",
     "LFM2.5-Audio",
+    "Phonon-40M",
     "Cartesia-Realtime",
 )
 
@@ -1409,7 +1418,7 @@ def build_dialog_orchestrator_settings(cfg: dict) -> dict[str, object]:
         ),
         "turn_backend": cfg_str(cfg, "asr_turn_backend", "maai").lower() or "maai",
         "asr_nonstream_pseudo_enabled": cfg_bool(cfg, "asr_nonstream_pseudo_enabled", True),
-        "asr_engine": cfg_str(cfg, "asr_engine", "sherpa-onnx").lower() or "sherpa-onnx",
+        "asr_engine": cfg_str(cfg, "asr_engine", "kanaria-onnx").lower() or "kanaria-onnx",
         "tts_engine": cfg_tts_engine(cfg),
         "llm_backend": cfg_str(cfg, "llm_backend", "LM Studio") or "LM Studio",
         "llm_model": llm_model_for_backend(cfg, cfg_str(cfg, "llm_backend", "LM Studio") or "LM Studio"),
@@ -1542,6 +1551,7 @@ def build_start_voice_dialog_payload(
 _WEB_WORKER_TTS = {
     "Qwen3-TTS-CPP",
     "LFM2.5-Audio",
+    "Phonon-40M",
     "Kokoro-RealtimeTTS",
     "Cartesia-Realtime",
     "VOICEVOX-Core",
