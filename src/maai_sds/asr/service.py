@@ -451,6 +451,8 @@ class ASRService(
         self._external_last_segment_end_ts: float | None = None
         self._utterance_index_counter = 0
         self._active_utterance_index: int | None = None
+        # いま発話番号を使っている発話（VAD で区切った 1 区間）の通し番号。推論スレッドだけが書く
+        self._active_segment_serial: int | None = None
         self._system_audio_buffer_vad: deque[float] = deque()
         self._system_audio_lock = threading.Lock()
         self._force_finalize_event = threading.Event()
@@ -1130,6 +1132,7 @@ class ASRService(
         current_segment_frames: list[AudioFrame] = []
         pseudo_partial_frames: list[AudioFrame] = []
         next_partial_sample_end: int | None = None
+        segment_serial = 0
         ingress_buffer: list[AudioFrame] = []
         last_input_sample_end: int | None = None
         last_input_ts_end: float | None = None
@@ -1213,6 +1216,7 @@ class ASRService(
                         activation_count += 1
                         if activation_count >= activation_frames:
                             speech_active = True
+                            segment_serial += 1
                             self._last_partial_for_flush = None
                             if hooks.emit_to_inference:
                                 self._set_force_finalize_speaking(True)
@@ -1236,6 +1240,7 @@ class ASRService(
                                     result_mode="partial",
                                 )
                                 if bootstrap_payload is not None:
+                                    bootstrap_payload["segment_serial"] = segment_serial
                                     self._put_inference(bootstrap_payload)
                             next_partial_sample_end = int(frame.sample_end) + pseudo_chunk_samples
                     else:
@@ -1264,6 +1269,7 @@ class ASRService(
                         result_mode="partial",
                     )
                     if partial_payload is not None:
+                        partial_payload["segment_serial"] = segment_serial
                         self._put_inference(partial_payload)
                     while next_partial_sample_end <= int(frame.sample_end):
                         next_partial_sample_end += pseudo_chunk_samples
@@ -1282,6 +1288,7 @@ class ASRService(
                                 "end_ts": float(frame.ts_end),
                                 "result_mode": "final",
                                 "force_finalize_request_id": request_id,
+                                "segment_serial": segment_serial,
                             }
                             self._put_inference(payload)
                             if self.turn_backend == "smart-turn":
@@ -1330,6 +1337,7 @@ class ASRService(
                                 }
                                 if hooks.emit_to_inference:
                                     payload["result_mode"] = "final"
+                                    payload["segment_serial"] = segment_serial
                                     self._put_inference(payload)
                                     if self.turn_backend == "smart-turn":
                                         self._queue_put(
@@ -1398,6 +1406,18 @@ class ASRService(
             )
         raise RuntimeError(f"inference loop未対応のASRエンジンです: {self.asr_engine}")
 
+    def _retire_unfinished_utterance(self, segment_serial: object) -> None:
+        """新しい発話に移ったら、確定が出ないまま終わった発話の番号を使い回さない。
+
+        途中結果のあと確定が出ないことがある（最後の認識が空・音声入力の取り直しで発話を捨てた）。番号を
+        使い回すと、対話側が次の発話で前の行を上書きする。その後ろに返事が入っていると履歴がシステムの
+        返事で終わり、LLM が何も返さない。
+        """
+        if not isinstance(segment_serial, int) or segment_serial == self._active_segment_serial:
+            return
+        self._active_segment_serial = segment_serial
+        self._active_utterance_index = None
+
     def _asr_loop(self) -> None:
         while not self._stop_event.is_set():
             try:
@@ -1419,6 +1439,7 @@ class ASRService(
                 force_finalize_request_id = None
             result_mode = str(item.get("result_mode", "final")).strip().lower() or "final"
             is_partial = result_mode == "partial"
+            self._retire_unfinished_utterance(item.get("segment_serial"))
             start_ts, end_ts = self._resolve_segment_bounds(
                 item.get("start_ts"),
                 item.get("end_ts"),
