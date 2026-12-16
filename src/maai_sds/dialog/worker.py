@@ -143,6 +143,8 @@ def main() -> int:
 
     def _on_supervisor_tts_event(p: dict) -> None:
         tts_router.complete_from_event(p)
+        if str(p.get("type", "")).strip().lower() == "worker_stopped":
+            return  # こちらから止めた知らせ（UI には module_stopped が行く）
         wrapped = {"_src": "tts", **p}
         emit(wrapped)
         if str(p.get("type", "")).strip().lower() == "fatal":
@@ -357,6 +359,7 @@ def main() -> int:
         "wav_other_ch_audio": _h_wav_other_ch_audio,
         "wav_other_ch_audio_end": _h_wav_other_ch_audio_end,
         # ASR / MaAI / turn
+        "audio_output_restarted": lambda _p: runtime.handle_audio_output_restarted(),
         "asr_worker_started": lambda _p: orchestrator.on_asr_worker_started(),
         "asr_result": orchestrator.on_asr_result,
         "turn": runtime.handle_turn,

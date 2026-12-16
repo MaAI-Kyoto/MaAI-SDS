@@ -1657,6 +1657,9 @@ class DialogOrchestrator:
         self.state.active_user_msg_utterance_order.clear()
         self.state.active_user_msg_utterance_text.clear()
         self.state.active_user_msg_await_final_replace = False
+        # 止めたワーカーへ出した確定の指示には、もう返事が来ない
+        self.state.wait_nonstream_maai_turn = None
+        self.state.prefetch_wait_final = None
         return []
 
     def on_asr_result(self, payload: dict[str, Any]) -> list[dict[str, object]]:

@@ -46,6 +46,9 @@ class TtsRouter:
 
     def complete_from_event(self, payload: dict) -> None:
         et = str(payload.get("type", "")).strip().lower()
+        if et in {"worker_stopped", "worker_disconnected"}:
+            self._fail_worker_requests()
+            return
         if et in {"ready", "log", "fatal", "bridge_status", "bridge_launch_result", "bridge_stop_result"}:
             return
         if et == "bridge_http_chunk" or et == "bridge_template_stream_done":
@@ -104,6 +107,21 @@ class TtsRouter:
             if isinstance(done_ev, threading.Event):
                 done_ev.set()
 
+    def _fail_worker_requests(self) -> None:
+        """TTS ワーカーが止まった・落ちたとき、応答を待っている合成をすぐ失敗にする。
+
+        待ち続けると、合成のスレッドは 1 本なので、時間切れ（エンジンにより 60〜180 秒）まで後の返事も
+        合成されない。HTTP で合成する VOICEVOX / TEMPLATE はワーカーを使わないので触らない。
+        """
+        with self._pending_lock:
+            states = [s for s in self._pending.values() if bool(s.get("via_worker"))]
+            for state in states:
+                state["error"] = "TTS ワーカーが止まりました。"
+        for state in states:
+            done_ev = state.get("done")
+            if isinstance(done_ev, threading.Event):
+                done_ev.set()
+
     # -- synthesize -----------------------------------------------------------
 
     def synthesize_l16be(
@@ -127,6 +145,7 @@ class TtsRouter:
             "done": threading.Event(),
             "collect_audio": not streaming,
             "on_chunk": on_chunk,
+            "via_worker": self._tts_worker_engine(engine),
         }
         with self._pending_lock:
             self._pending[rid] = wait_state
@@ -217,6 +236,7 @@ class TtsRouter:
             "done": threading.Event(),
             "collect_audio": False,
             "on_chunk": None,
+            "via_worker": True,
         }
         with self._pending_lock:
             self._pending[rid] = wait_state

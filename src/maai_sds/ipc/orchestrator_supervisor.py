@@ -264,6 +264,19 @@ class OrchestratorSupervisor:
             except Exception:
                 pass
 
+    def _notify_worker_stopped(self, name: str, on_event: Callable[[dict], None] | None) -> None:
+        """ワーカーをこちらから止めたことを上流へ知らせる（処理中の要求の応答はもう来ない）。
+
+        止めたときは `on_disconnected` が呼ばれない。知らせないと、止める直前に頼んだ合成や応答を
+        時間切れまで待ち続ける（Irodori なら 180 秒、返事の音が出なくなる）。
+        """
+        if on_event is None:
+            return
+        try:
+            on_event({"type": "worker_stopped", "worker": name, "stopped_at": time.monotonic()})
+        except Exception:
+            pass
+
     def handle_llm_admin_http_command(self, payload: dict[str, Any]) -> None:
         self._llm_admin.handle(payload)
 
@@ -340,6 +353,7 @@ class OrchestratorSupervisor:
             if self._llm_ipc is not None:
                 self._llm_ipc.stop()
                 self._llm_ipc = None
+                self._notify_worker_stopped("LLM", self._on_llm_event)
             self.llm.stop()
             self._llm_ready.clear()
 
@@ -424,6 +438,7 @@ class OrchestratorSupervisor:
             if self._tts_ipc is not None:
                 self._tts_ipc.stop()
                 self._tts_ipc = None
+                self._notify_worker_stopped("TTS", self._on_tts_event)
             self.tts.stop()
             self._tts_ready.clear()
             self._tts_engine = ""

@@ -1287,6 +1287,7 @@ class VoiceDialogRuntime:
         terminal_ids = getattr(self, "_llm_terminal_ids", None)
         if isinstance(terminal_ids, dict):
             terminal_ids.pop(request_id, None)
+        state.setdefault("_requested_at", time.monotonic())
         self._llm_pending[request_id] = state
 
     def _pop_llm_pending_locked(self, request_id: str) -> dict | None:
@@ -1399,6 +1400,37 @@ class VoiceDialogRuntime:
                 }
             )
 
+    def _fail_pending_llm(self, message: str, *, before: object = None) -> None:
+        """応答を待っている LLM の要求をすべて失敗にする（止まったワーカーからは done も error も来ない）。
+
+        放置すると見張り（llm_watchdog_sec、既定 20 秒）が切れるまで、次のターンを取れない。
+        生成の終わった要求（再生待ち）はそのまま続ける。`before`（止めた時刻）より後に出した要求は、入れ直した
+        ワーカーへのものなので触らない。
+        """
+        limit = float(before) if isinstance(before, (int, float)) else float("inf")
+        with self._llm_pending_lock:
+            request_ids = [
+                rid for rid, st in self._llm_pending.items()
+                if isinstance(st, dict) and not st.get("_llm_terminal") and not st.get("llm_done")
+                and float(st.get("_requested_at", 0.0) or 0.0) <= limit
+            ]
+        for rid in request_ids:
+            self.handle_llm_worker_event({"type": "error", "request_id": rid, "message": message})
+
+    def handle_audio_output_restarted(self) -> None:
+        """音声出力を取り直した。鳴らし終えるのを待っていた返事は、終わりの知らせが来ないのでここで閉じる。
+
+        閉じないと、次の返事が終わるまで「返事を再生中」のままになり、相槌が出ない。
+        """
+        with self._vd_tts_tail_lock:
+            waiting = bool(self._orch_vd_tts_state.get("tail_pending"))
+        if not waiting:
+            return
+        if bool(self._orch_vd_tts_state.get("suppress_orch")):
+            self.llm_gui_test_fire_tail_done()
+        else:
+            self.fire_tts_done_safe(True)
+
     def handle_llm_worker_event(self, payload: dict[str, object]) -> None:
         """LLM ワーカーからのイベントを処理する（新モードのみ）。"""
 
@@ -1409,6 +1441,9 @@ class VoiceDialogRuntime:
             msg = str(payload.get("message", "")).strip()
             if msg:
                 self._emit({"type": "log", "message": f"[LLMWorker] {msg}"})
+            return
+        if etype in {"worker_stopped", "worker_disconnected"}:
+            self._fail_pending_llm("LLM ワーカーが止まりました。", before=payload.get("stopped_at"))
             return
         request_id = str(payload.get("request_id", "")).strip()
         if request_id:
@@ -2557,6 +2592,7 @@ class VoiceDialogRuntime:
                 self._send_audio_output_remote_plugin_from_config(config)
                 if changed:
                     self._relay_blink_dialog_active()
+                    self._event_queue.put({"type": "audio_output_restarted"})
             else:
                 self._emit({"type": "log", "message": f"[Supervisor] unknown module: {module}"})
                 return
