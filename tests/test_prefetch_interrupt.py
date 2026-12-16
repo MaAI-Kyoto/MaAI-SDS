@@ -213,5 +213,105 @@ class TestPrefetchTtsBand(unittest.TestCase):
         self.assertGreaterEqual(bands[0]["end_ts"], committed_at[0], "最初の音が出るまで続く")
 
 
+class _StreamingRouter:
+    """合成しながら音を渡すエンジンの代わり。`between` はチャンクとチャンクの間に呼ぶ。"""
+
+    def __init__(self) -> None:
+        self.routed = b""
+        self.breaks: list[tuple[int, dict]] = []
+        self.chunks: list[bytes] = []
+        self.between = lambda _i: None
+
+    def synthesize_l16be(self, _engine, _tin, _txt, on_chunk=None):
+        for i, chunk in enumerate(self.chunks):
+            on_chunk(chunk, {})
+            self.between(i)
+        return b"".join(self.chunks), ""
+
+    def route_pcm_l16le(self, sub, inject_maai=True):
+        self.routed += sub
+
+    def enqueue_break(self, item):
+        self.breaks.append((len(self.routed), item))
+
+
+def _be(value: int, frames: int = 3) -> bytes:
+    return value.to_bytes(2, "big", signed=True) * (320 * frames)
+
+
+def _le(value: int, frames: int = 3) -> bytes:
+    return value.to_bytes(2, "little", signed=True) * (320 * frames)
+
+
+class TestCommitDuringStreamingSynthesis(unittest.TestCase):
+    """合成の途中で先読みが確定したら、1 文ができるのを待たず、たまっている音から流し始める。"""
+
+    def _runtime(self) -> tuple[VoiceDialogRuntime, _StreamingRouter, list[dict]]:
+        emitted: list[dict] = []
+        rt = _make_runtime()
+        rt._emit = emitted.append
+        router = _StreamingRouter()
+        rt.set_tts_router(router)
+        rt.begin_llm_turn_for_latency()
+        rt._llm_pending["pf"] = {"prefetch": True, "committed": False, "tts_engine": "Irodori-v4"}
+        _segment(rt, "pf", "一文目。")
+        return rt, router, emitted
+
+    def test_sound_starts_at_the_commit_and_nothing_is_lost_or_repeated(self) -> None:
+        rt, router, emitted = self._runtime()
+        router.chunks = [_be(1000), _be(2000), _be(3000)]
+        seen: list[bytes] = []
+
+        def between(i: int) -> None:
+            if i == 1:
+                self.assertEqual(router.routed, b"", "確定するまでは流さない")
+                rt.commit_prefetch()
+                seen.append(router.routed)
+
+        router.between = between
+        rt._llm_play_tts_segment("pf", "一文目。", is_final=False)
+        self.assertEqual(seen, [_le(1000) + _le(2000)], "確定した時点で、たまっていた音がすぐ流れる")
+        self.assertEqual(router.routed, _le(1000) + _le(2000) + _le(3000))
+        self.assertEqual(len(_tts_bands(emitted)), 1)
+        self.assertEqual(sum(e.get("type") == "tts_audible" for e in emitted), 1, "可聴の通知は 1 文に 1 回")
+        self.assertEqual([pos for pos, _ in router.breaks], [len(router.routed)], "文の区切りは音のあと")
+
+    def test_finished_sentence_plays_before_the_one_being_synthesized(self) -> None:
+        rt, router, _ = self._runtime()
+        router.chunks = [_be(1000)]
+        rt._llm_play_tts_segment("pf", "一文目。", is_final=False)
+        self.assertEqual(router.routed, b"")
+        router.chunks = [_be(2000), _be(3000)]
+        router.between = lambda i: rt.commit_prefetch() if i == 0 else None
+        rt._llm_play_tts_segment("pf", "二文目。", is_final=False)
+        self.assertEqual(router.routed, _le(1000) + _le(2000) + _le(3000))
+        self.assertEqual([pos for pos, _ in router.breaks], [len(_le(1000)), len(router.routed)])
+        router.between = lambda _i: None
+        router.chunks = [_be(4000)]
+        rt._llm_play_tts_segment("pf", "三文目。", is_final=True)  # 確定後は今までどおり届いた順に流す
+        self.assertTrue(router.routed.endswith(_le(3000) + _le(4000)))
+
+    def test_uncommitted_or_cancelled_prefetch_stays_silent(self) -> None:
+        rt, router, _ = self._runtime()
+        router.chunks = [_be(1000), _be(2000)]
+        router.between = lambda i: rt.cancel_prefetch() if i == 0 else None
+        rt._llm_play_tts_segment("pf", "一文目。", is_final=False)
+        self.assertEqual(router.routed, b"")
+
+    def test_order_holds_when_the_commit_runs_on_another_thread(self) -> None:
+        import threading
+
+        for _ in range(30):
+            rt, router, _ = self._runtime()
+            router.chunks = [_be(1000, 20)]
+            rt._llm_play_tts_segment("pf", "一文目。", is_final=False)
+            router.chunks = [_be(v) for v in range(2000, 2010)]
+            committer = threading.Thread(target=rt.commit_prefetch)
+            router.between = lambda i, t=committer: t.start() if i == 3 else None
+            rt._llm_play_tts_segment("pf", "二文目。", is_final=False)
+            committer.join(5)
+            self.assertEqual(router.routed, _le(1000, 20) + b"".join(_le(v) for v in range(2000, 2010)))
+
+
 if __name__ == "__main__":
     unittest.main()

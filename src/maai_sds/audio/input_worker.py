@@ -236,10 +236,12 @@ def main() -> int:
     browser_audio_frames = {"n": 0}
     browser_gap_filler = RealtimeGapFiller(sample_rate)
     browser_gap_logged = {"next": 0.0}
+    # この PC のマイク。音が失われるとシステムの声との組がずれ、ターンの判定に効く（audio/realtime_gap.py）
+    mic_gap_filler = RealtimeGapFiller(sample_rate, threshold_sec=0.03, keep_sec=0.01, settle_sec=1.0)
     # mic コールバックはリアルタイムスレッドで動くため、ブロッキング送信・AEC・
     # アロケーションを直接行わずフレームをここへ積むだけにする（C1 対策）。
     # 重い処理と client.send は _mic_processor_loop（別スレッド）が担当する。
-    mic_frame_queue: "queue.Queue[np.ndarray]" = queue.Queue(maxsize=64)
+    mic_frame_queue: "queue.Queue[tuple[np.ndarray, float]]" = queue.Queue(maxsize=64)
     mic_dropped_frames = {"count": 0}
     mic_last_status = {"text": ""}
     processing_enabled = threading.Event()
@@ -507,12 +509,13 @@ def main() -> int:
         except Exception:
             return
         try:
-            mic_frame_queue.put_nowait(mono)
+            item = (mono, time.monotonic())
+            mic_frame_queue.put_nowait(item)
         except queue.Full:
             # 処理が実時間に追いつかない場合は最古フレームを捨ててレイテンシを抑える。
             try:
                 mic_frame_queue.get_nowait()
-                mic_frame_queue.put_nowait(mono)
+                mic_frame_queue.put_nowait(item)
             except (queue.Empty, queue.Full):
                 pass
             mic_dropped_frames["count"] += 1
@@ -526,10 +529,20 @@ def main() -> int:
                 mic_last_status["text"] = ""
                 emit("log", message=f"audio callback status: {status_text}")
             try:
-                mono = mic_frame_queue.get(timeout=0.1)
+                mono, arrived_at = mic_frame_queue.get(timeout=0.1)
             except queue.Empty:
                 continue
             try:
+                if processing_enabled.is_set():
+                    gap = mic_gap_filler.gap_before(mono.size, arrived_at)
+                    if gap > 0:
+                        _emit_pcm_bytes(bytes(2 * gap), src_rate=sample_rate)
+                        emit("log", message=(
+                            f"マイクの音が {1000 * gap / sample_rate:.0f} ms 失われたので、無音で補いました"
+                            f"（累計 {mic_gap_filler.filled_total / sample_rate:.2f} 秒）"
+                        ))
+                else:
+                    mic_gap_filler.reset()
                 pcm = pcm16_from_f32_unit(mono).tobytes()
                 _emit_pcm_bytes(
                     pcm,

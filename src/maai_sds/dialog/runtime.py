@@ -57,6 +57,32 @@ def _tts_config_digest(config: object) -> str:
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()
 
 
+class _HeldSegment:
+    """先読み中に合成している 1 文の音。確定（release）するまでためて、確定したらたまった分から続けて流す。"""
+
+    def __init__(self, route: Callable[[bytes], None]) -> None:
+        self._route = route
+        self._lock = threading.Lock()
+        self._parts: list[bytes] = []
+        self.live = False
+
+    def feed(self, chunk: bytes) -> None:
+        with self._lock:
+            if self.live:
+                self._route(chunk)
+            else:
+                self._parts.append(chunk)
+
+    def release(self) -> None:
+        with self._lock:
+            if self.live:
+                return
+            self.live = True
+            parts, self._parts = self._parts, []
+            if parts:
+                self._route(b"".join(parts))
+
+
 class VoiceDialogRuntime:
     """音声対話ランタイム。"""
 
@@ -125,6 +151,8 @@ class VoiceDialogRuntime:
         self._vd_tts_jobs_lock = threading.Lock()
         self._vd_tts_segments_done = threading.Condition(self._vd_tts_jobs_lock)
         self._vd_tts_seg_lock = threading.Lock()  # セグメント合成・ルーティングの順序保証
+        # 先読みの音を流す処理は、確定したスレッドと合成のワーカーの両方から呼ぶ。文の順番が入れ替わらないよう直列にする。
+        self._held_route_lock = threading.RLock()
         # セグメント TTS は FIFO キュー＋単一ワーカーで逐次処理し発話順を保証する
         # （旧: セグメント毎にスレッド生成 → Lock 取得順が非FIFOで音声が前後しうる）。
         self._vd_tts_seg_queue: "queue.Queue" = queue.Queue()
@@ -754,13 +782,14 @@ class VoiceDialogRuntime:
         """p_now ターン取得: 先読みを確定し、保持 PCM を再生する。
 
         遅延の緑帯は p_future 先読み開始時に既に開始済み。ここではリセットしない。
-        合成がまだなら二重生成せず、完了した PCM から順に再生する。
+        合成の済んだ文から順に再生し、いま合成している文はたまっている音から流し始める。
         """
         request_id = ""
         llm_done = False
         llm_done_ok = False
         assistant_text = ""
         synth_complete = False
+        live_seg: _HeldSegment | None = None
         with self._llm_pending_lock:
             for rid, st in self._llm_pending.items():
                 if not isinstance(st, dict):
@@ -772,6 +801,7 @@ class VoiceDialogRuntime:
                     llm_done_ok = bool(st.get("llm_done_ok", True))
                     assistant_text = str(st.get("assistant_text", "") or "")
                     synth_complete = bool(st.get("synth_complete"))
+                    live_seg = st.get("live_seg")
                     break
         if not request_id:
             # 先読みが既に消えていた（失敗・cancel レース）。ターンは取得済みなので通常 LLM を起動する。
@@ -800,7 +830,7 @@ class VoiceDialogRuntime:
             except Exception:
                 pass
 
-        self._flush_held_prefetch_pcm(request_id)
+        self._release_held_prefetch(request_id, live_seg)
 
         if llm_done and synth_complete:
             self._arm_prefetch_tail_if_ready(request_id)
@@ -871,9 +901,12 @@ class VoiceDialogRuntime:
                     self._vd_tts_segments_done.notify_all()
 
     def _synthesize_segment_pcm_l16le(
-        self, engine: str, tin: dict, txt: str, *, hold: bool, inject: bool
+        self, engine: str, tin: dict, txt: str, *, hold: bool, inject: bool, held: _HeldSegment | None = None
     ) -> bytes | None:
-        """セグメントを合成して L16LE PCM を返す。hold=False のストリームエンジンは再生しながら集約する。"""
+        """セグメントを合成して L16LE PCM を返す。hold=False のストリームエンジンは再生しながら集約する。
+
+        hold=True のときは `held` に渡す（合成中に先読みが確定すれば、そこから流れ始める）。
+        """
         if tps.is_binary_stream_engine(engine):
             parts: list[bytes] = []
             _seg_audible = [False]
@@ -884,6 +917,8 @@ class VoiceDialogRuntime:
                 chunk_l16le = tps.to_l16le(chunk_l16be)
                 parts.append(chunk_l16le)
                 if hold:
+                    if held is not None:
+                        held.feed(chunk_l16le)
                     return
                 if not _seg_audible[0]:
                     try:
@@ -918,11 +953,16 @@ class VoiceDialogRuntime:
             return None
         return swap_pcm16_endian(audio_l16be)
 
-    def _route_pcm_l16le_with_audible(self, chunk_le: bytes, *, inject: bool) -> None:
-        """保持 PCM / 非ストリーム合成結果をペーサへ送り、初回可聴でレイテンシを確定する。"""
+    def _route_pcm_l16le_with_audible(
+        self, chunk_le: bytes, *, inject: bool, announced: list[bool] | None = None
+    ) -> None:
+        """保持 PCM / 非ストリーム合成結果をペーサへ送り、初回可聴でレイテンシを確定する。
+
+        1 文を何回かに分けて渡すときは、同じ `announced` を渡す（可聴の通知を 1 文に 1 回にするため）。
+        """
         sub_bytes = 640
         pos = 0
-        seg_announced_audible = False
+        announced = announced if announced is not None else [False]
         while pos < len(chunk_le):
             if self._vd_interrupt_stop.is_set():
                 break
@@ -934,8 +974,8 @@ class VoiceDialogRuntime:
                 sub_max = int(audioop.max(sub, 2))
             except Exception:
                 sub_max = 0
-            if (not seg_announced_audible) and sub_max > 120:
-                seg_announced_audible = True
+            if (not announced[0]) and sub_max > 120:
+                announced[0] = True
                 self._orch_vd_tts_state["first_audible"] = True
                 suppress_orch = bool(self._orch_vd_tts_state.get("suppress_orch"))
                 try:
@@ -984,13 +1024,35 @@ class VoiceDialogRuntime:
                 },
             )
 
+    def _note_prefetch_playback_start(self, request_id: str) -> None:
+        """確定した先読みの音を最初に流すとき、遅延の帯を 1 回だけ進める。"""
+        with self._llm_pending_lock:
+            st = self._llm_pending.get(request_id)
+            if not isinstance(st, dict) or bool(st.get("latency_tts_noted")):
+                return
+            st["latency_tts_noted"] = True
+        # 緑帯は先読み中に閉じ済みのことが多い。再生開始から TTS 帯を測る。
+        self.begin_tts_latency_for_playback()
+        self.note_assistant_tts_request_for_latency()
+
+    def _release_held_prefetch(self, request_id: str, live_seg: _HeldSegment | None) -> None:
+        """確定済み先読みの音を、合成の済んだ文 → いま合成している文 の順に流し始める。"""
+        with self._held_route_lock:
+            self._flush_held_prefetch_pcm(request_id)
+            if live_seg is not None and not live_seg.live and not self._vd_interrupt_stop.is_set():
+                self._note_prefetch_playback_start(request_id)
+                live_seg.release()
+
     def _flush_held_prefetch_pcm(self, request_id: str) -> None:
         """確定済み先読みの未再生 PCM を順に再生する。"""
+        with self._held_route_lock:
+            self._flush_held_prefetch_pcm_locked(request_id)
+
+    def _flush_held_prefetch_pcm_locked(self, request_id: str) -> None:
         while True:
             item: dict | None = None
             inject = True
             tin: dict = {}
-            do_note = False
             with self._llm_pending_lock:
                 st = self._llm_pending.get(request_id)
                 if not isinstance(st, dict) or not bool(st.get("committed")):
@@ -1008,18 +1070,12 @@ class VoiceDialogRuntime:
                 st["held_flushed"] = flushed + 1
                 inject = bool(st.get("voice_dialog_inject_ch2", True))
                 tin = dict(st.get("tts_stream_inputs") or {})
-                if not bool(st.get("latency_tts_noted")):
-                    st["latency_tts_noted"] = True
-                    do_note = True
             if not isinstance(item, dict):
                 continue
             pcm = item.get("pcm")
             if not isinstance(pcm, (bytes, bytearray)) or not pcm:
                 continue
-            if do_note:
-                # 緑帯は先読み中に閉じ済みのことが多い。再生開始から TTS 帯を測る。
-                self.begin_tts_latency_for_playback()
-                self.note_assistant_tts_request_for_latency()
+            self._note_prefetch_playback_start(request_id)
             self._route_pcm_l16le_with_audible(bytes(pcm), inject=inject)
             self._append_segment_and_break(
                 request_id,
@@ -1069,12 +1125,20 @@ class VoiceDialogRuntime:
             br_gen = int(st["tts_seg_break_gen"])
             hold = bool(st.get("prefetch")) and not bool(st.get("committed"))
             do_note = False
-            if (not hold) and bool(st.get("prefetch")) and bool(st.get("committed")):
-                if not bool(st.get("latency_tts_noted")):
-                    st["latency_tts_noted"] = True
-                    do_note = True
+            committed_prefetch = bool(st.get("prefetch")) and not hold
+            if committed_prefetch and not bool(st.get("latency_tts_noted")):
+                st["latency_tts_noted"] = True
+                do_note = True
+            held_seg: _HeldSegment | None = None
+            if hold and tps.is_binary_stream_engine(engine):
+                announced = [False]
+                held_seg = _HeldSegment(
+                    lambda chunk: self._route_pcm_l16le_with_audible(chunk, inject=inject, announced=announced))
+                st["live_seg"] = held_seg  # 合成中に確定したら commit_prefetch がここから流し始める
         if not engine:
             return
+        if committed_prefetch:
+            self._flush_held_prefetch_pcm(request_id)  # 前の文をまだ流している途中なら待つ
 
         if self._vd_interrupt_stop.is_set():
             return
@@ -1085,15 +1149,15 @@ class VoiceDialogRuntime:
         # 区切った文の末尾の「、」「。」は TTS に渡さない（segment_text は表示・履歴用にそのまま残す）
         tts_txt = tps.strip_trailing_punct_for_tts(txt) if tin.get("custom_strip_trailing_punct", True) else txt
 
-        # hold=True: ストリームでも再生せず PCM だけ集約。合成中に commit されても
-        # 合成後に hold 再判定し、必要ならここで再生する。
-        pcm = self._synthesize_segment_pcm_l16le(engine, tin, tts_txt, hold=hold, inject=inject)
-        if pcm is None:
-            return
+        # hold=True: 確定するまでは再生せず PCM をためる。合成中に確定すれば、ストリームのエンジンは
+        # held_seg からその場で流れ始める。それ以外は合成後に hold を再判定し、必要ならここで再生する。
+        pcm = self._synthesize_segment_pcm_l16le(engine, tin, tts_txt, hold=hold, inject=inject, held=held_seg)
 
         with self._llm_pending_lock:
             st = self._llm_pending.get(request_id)
-            if st is None or self._vd_interrupt_stop.is_set():
+            if isinstance(st, dict) and st.get("live_seg") is held_seg:
+                st["live_seg"] = None
+            if pcm is None or st is None or self._vd_interrupt_stop.is_set():
                 return
             if bool(st.get("prefetch")) and not bool(st.get("committed")):
                 held = st.get("held_pcm")
@@ -1124,6 +1188,10 @@ class VoiceDialogRuntime:
 
         # 合成中に再生していない場合（hold 開始だった／非ストリーム）はここで送出。
         played_during_synth = (not hold) and tps.is_binary_stream_engine(engine)
+        if hold:
+            # 確定した側のスレッドがまだ前の文を流していれば待つ（文の順番を守る）
+            self._release_held_prefetch(request_id, held_seg)
+            played_during_synth = held_seg is not None and held_seg.live
         if not played_during_synth:
             self._route_pcm_l16le_with_audible(pcm, inject=inject)
 
