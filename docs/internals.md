@@ -129,7 +129,8 @@ MaAI ワーカー（`maai`）から EventServer に届き、`VoiceDialogRuntime.
 - アシスタントの発話中や開始直後など、ユーザー側の発話（`user_side`）を確認するまでターン検出（`crossed_up`）を抑止する。
 - 開始時のシステム発話（`voice_dialog_opening_utterance`）の再生中は、`user_side` による解除を行わない。
 - `voice_dialog_idle_take_turn_sec`：ロック解除後、最後の `user_side` からの沈黙がこの秒数を超えると、
-  `crossed_up` と同じ処理（`_run_turn_acquire_flow`）でターンを取得する。
+  `crossed_up` と同じ処理（`_run_turn_acquire_flow`）でターンを取得する。返事を話している間は取らず、話し終えてから数える。
+  まだ答えていないユーザーの発話が無いときも取らない。
 
 ### MMDAgent-EX への出力
 

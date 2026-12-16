@@ -1462,7 +1462,13 @@ class DialogOrchestrator:
         return self._dispatch_then_return(events)
 
     def _maybe_idle_take_turn(self) -> list[dict[str, object]]:
-        """ターンロック解除中かつ最後の user_side から一定秒経過後に、crossed_up と同様にターン取得する。"""
+        """ターンロック解除中かつ最後の user_side から一定秒経過後に、crossed_up と同様にターン取得する。
+
+        ターンを取った直後のユーザーの声の残りでもロックは外れる。そのまま数えると、返事を話している途中で
+        もう一度ターンを取り、返事を言い直していた（2026-12-17 までの対話で 23 回中 4 回）。返事を話し終える
+        までは取らず、話し終えてから数える。まだ答えていない発話が無いとき（返事のあとユーザーが考えて
+        黙っているだけのとき）も取らない。
+        """
         sec = max(0.0, _safe_float(self.settings.get("voice_dialog_idle_take_turn_sec", 0), 0.0))
         if sec <= 0.0:
             return []
@@ -1476,10 +1482,14 @@ class DialogOrchestrator:
             return []
         if self.state.wait_nonstream_maai_turn is not None or self.state.wait_smart_turn_final:
             return []
+        if self._main_assistant_tts_busy() or self.state.waiting_tts_audible:
+            return []
         ts = self.state.last_user_speech_detect_wall_ts
         if ts is None:
             return []
-        if time.time() - float(ts) < sec:
+        if time.time() - max(float(ts), float(self.state.last_tts_done_wall_ts or 0.0)) < sec:
+            return []
+        if not (self._has_unanswered_user_text() or self.state.pending_texts or str(self.state.current_partial).strip()):
             return []
         threshold = self._maai_turn_threshold()
         prev = self.state.prev_turn_probability

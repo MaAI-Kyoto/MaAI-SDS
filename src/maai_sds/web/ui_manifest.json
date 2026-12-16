@@ -614,7 +614,7 @@
                   "attr": "voice_dialog_idle_take_turn_sec_edit",
                   "config_key": "voice_dialog_idle_take_turn_sec",
                   "scope": "app",
-                  "tooltip": "ターンロック解除後、最後のユーザー発話検知からこの秒数経過したらMaAIのターン検知（crossed_up）と同様にターン取得します。\n範囲：0〜30",
+                  "tooltip": "ターンロック解除後、最後のユーザー発話検知からこの秒数経過したらMaAIのターン検知（crossed_up）と同様にターン取得します。システムが話している間は取らず、話し終えてから数えます。\n範囲：0〜30",
                   "kind": "line",
                   "value": "0",
                   "password": false,

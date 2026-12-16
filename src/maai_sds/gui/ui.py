@@ -1451,6 +1451,7 @@ def build_ui(controller) -> None:
     controller.voice_dialog_idle_take_turn_sec_edit.setToolTip(
         "ターンロック解除後、最後のユーザー発話検知からこの秒数経過したら"
         "MaAIのターン検知（crossed_up）と同様にターン取得します。"
+        "システムが話している間は取らず、話し終えてから数えます。"
     )
     controller.voice_dialog_interrupt_check = QCheckBox("ユーザー発話でシステム発話を割り込み停止")
     controller.voice_dialog_interrupt_check.setChecked(True)
