@@ -709,7 +709,7 @@ def build_asr_config_dict(cfg: dict) -> dict[str, object]:
         "kanaria_onnx_model_dir": cfg_str(cfg, "asr_kanaria_onnx_dir", "sherpa-onnx-kanaria-v1.0") or "sherpa-onnx-kanaria-v1.0",
         "kanaria_onnx_provider": _device(
             cfg_str(cfg, "asr_kanaria_onnx_provider", "cpu") or "cpu", label="kanaria-onnx"),
-        "kanaria_onnx_num_threads": cfg_int(cfg, "asr_kanaria_onnx_num_threads", 8),
+        "kanaria_onnx_num_threads": cfg_int(cfg, "asr_kanaria_onnx_num_threads", 4),
         "parakeet_onnx_model_dir": cfg_str(
             cfg, "asr_parakeet_onnx_dir", "sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8"
         )

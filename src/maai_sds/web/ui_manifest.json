@@ -2959,9 +2959,9 @@
                   "attr": "asr_kanaria_onnx_num_threads_edit",
                   "config_key": "asr_kanaria_onnx_num_threads",
                   "scope": "app",
-                  "tooltip": "範囲：1〜64",
+                  "tooltip": "8にしても認識は1割ほどしか速くならず、CPUで動くTTS（irodori-cpuなど）と重なると、その最初の音が遅くなります。\n範囲：1〜64",
                   "kind": "line",
-                  "value": "8",
+                  "value": "4",
                   "password": false,
                   "numeric": {
                     "min": 1,

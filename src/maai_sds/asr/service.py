@@ -127,7 +127,7 @@ class ASRService(
         # engines_sherpa_offline._pick が解決するので、int8/fp32 を入れ替えても設定は同じ。
         # provider が 4 つとも cpu なのは実測（int8 は CUDA カーネルが効かない）。
         kanaria_onnx_model_dir: str = "sherpa-onnx-kanaria-v1.0",
-        kanaria_onnx_num_threads: int = 8,
+        kanaria_onnx_num_threads: int = 4,
         kanaria_onnx_provider: str = "cpu",
         parakeet_onnx_model_dir: str = "sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8",
         parakeet_onnx_num_threads: int = 8,

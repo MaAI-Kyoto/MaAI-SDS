@@ -1098,7 +1098,10 @@ def _build_initial_widgets(controller):
     controller.asr_kanaria_onnx_provider_combo.addItem("CPU", "cpu")
     controller.asr_kanaria_onnx_provider_combo.addItem("GPU (cuda)", "cuda")
     controller.asr_kanaria_onnx_provider_combo.setToolTip(_SHERPA_OFFLINE_PROVIDER_TIP)
-    controller.asr_kanaria_onnx_num_threads_edit = QLineEdit("8")
+    controller.asr_kanaria_onnx_num_threads_edit = QLineEdit("4")
+    controller.asr_kanaria_onnx_num_threads_edit.setToolTip(
+        "8にしても認識は1割ほどしか速くならず、CPUで動くTTS（irodori-cpuなど）と重なると、その最初の音が遅くなります。"
+    )
 
     controller.asr_parakeet_onnx_dir_edit = QLineEdit("sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8")
     controller.asr_parakeet_onnx_dir_edit.setToolTip(
