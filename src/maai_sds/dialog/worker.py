@@ -357,6 +357,7 @@ def main() -> int:
         "wav_other_ch_audio": _h_wav_other_ch_audio,
         "wav_other_ch_audio_end": _h_wav_other_ch_audio_end,
         # ASR / MaAI / turn
+        "asr_worker_started": lambda _p: orchestrator.on_asr_worker_started(),
         "asr_result": orchestrator.on_asr_result,
         "turn": runtime.handle_turn,
         "maai_result": runtime.handle_maai_result,

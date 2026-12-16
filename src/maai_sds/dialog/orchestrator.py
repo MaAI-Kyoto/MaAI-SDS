@@ -1645,6 +1645,20 @@ class DialogOrchestrator:
         # _run_turn_acquire_flow 内で既に _dispatch_then_return 済み。ここで再ラップすると trigger_llm が二重に走る。
         return self._run_turn_acquire_flow(p_now, log_prefix, branch_tag="cross_up_detected")
 
+    def on_asr_worker_started(self) -> list[dict[str, object]]:
+        """ASR ワーカーが起動した。発話番号が 0 から振り直されるので、これまでの行との対応を切る。
+
+        切らないと、対話中に ASR を入れ直したあとの発話が、同じ番号の古い行を上書きする。履歴がシステムの
+        返事で終わったままになり、LLM が空の応答を返す。
+        """
+        for message in self.state.messages:
+            message.pop("_stream_utt", None)
+        self.state.streaming_user_row_by_utterance.clear()
+        self.state.active_user_msg_utterance_order.clear()
+        self.state.active_user_msg_utterance_text.clear()
+        self.state.active_user_msg_await_final_replace = False
+        return []
+
     def on_asr_result(self, payload: dict[str, Any]) -> list[dict[str, object]]:
         events: list[dict[str, object]] = [{"type": "asr_result", **dict(payload)}]
         if not self.state.active:

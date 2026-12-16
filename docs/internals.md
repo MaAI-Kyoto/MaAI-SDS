@@ -489,7 +489,8 @@ Silero / MaAI が必要とする長さへの再チャンク化は `ASRService` �
 
 - `latency_sec`：マイクのフレームが送り出されてから結果が出るまでの壁時計の時間（`_end_to_end_latency_sec`）。
   フレームの `origin_ts`（`emitted_at`）を起点とし、得られない経路では音声時刻を基準とする `_report_latency_sec` で代替
-- `utterance_index`：partial の系列で共通。final で区切られると次の番号へ
+- `utterance_index`：partial の系列で共通。final で区切られると次の番号へ。ワーカーを起動し直すと 0 に戻るので、対話側は起動の
+  たびに履歴の行との対応を切る（`on_asr_worker_started`）
 - `on_result(ASRResult)` → `asr/worker.py` では `emit("result", ...)`
 - partial のときは `_last_partial_for_flush` を更新し、final のときはクリア
 

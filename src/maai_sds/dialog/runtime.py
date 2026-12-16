@@ -2588,6 +2588,8 @@ class VoiceDialogRuntime:
             return
         if event_type == "ready":
             if mark_ready:
+                # 認識結果と同じキューに入れ、このワーカーの最初の結果より先に処理させる
+                self._event_queue.put({"type": "asr_worker_started"})
                 self._supervisor.mark_asr_ready()
             if mark_compare_ready:
                 self._supervisor.mark_asr_compare_ready()
